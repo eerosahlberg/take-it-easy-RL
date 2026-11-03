@@ -1,0 +1,17 @@
+{
+  "source": "checkpoints/evolution_v2/best.pt",
+  "depths": [
+    2,
+    3
+  ],
+  "per_depth": 2000,
+  "steps": 3000,
+  "lr": 0.0003,
+  "anchor_weight": 1.0,
+  "anchor_games": 512,
+  "val_score": 94.782,
+  "val_rmse_before": 16.951278686523438,
+  "val_bias_before": -9.193548202514648,
+  "val_rmse": 10.625651359558105,
+  "val_bias": -1.0675870180130005
+}

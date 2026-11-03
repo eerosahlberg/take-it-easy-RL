@@ -1,0 +1,47 @@
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# --- Virtual environments -------------------------------------------------
+.venv/
+venv/
+env/
+ENV/
+
+# --- Packaging / build ----------------------------------------------------
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+
+# --- Test / lint caches ---------------------------------------------------
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# --- Jupyter --------------------------------------------------------------
+.ipynb_checkpoints/
+
+# --- Editors / OS ---------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Logs / scratch -------------------------------------------------------
+*.log
+nohup.out
+/tmp_*
+
+# --- Training scratch (keep the curated checkpoints) ----------------------
+# Uncomment to exclude model weights from the repo:
+# checkpoints/

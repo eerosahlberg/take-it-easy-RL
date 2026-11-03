@@ -1,0 +1,8 @@
+{
+  "source": "checkpoints/evolution_v2/best.pt",
+  "target_depth": 2,
+  "games": 150,
+  "steps": 4000,
+  "eval_depth2_before": 127.545,
+  "eval_depth2": 122.055
+}

@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "takeiteasy"
+version = "0.1.0"
+description = "Take It Easy (Peter Burley, 1983): faithful engine, Gymnasium environment and AlphaZero-style RL agent"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "takeiteasy contributors" }]
+dependencies = [
+    "numpy>=1.24",
+    "gymnasium>=0.29",
+]
+
+[project.optional-dependencies]
+train = ["torch>=2.1"]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.4",
+    "ortools>=9.8",
+    "torch>=2.1",
+]
+viz = ["matplotlib>=3.7"]
+
+[project.scripts]
+tie-play = "takeiteasy.cli:play_main"
+tie-bench = "takeiteasy.cli:bench_main"
+tie-train = "takeiteasy.cli:train_main"
+tie-evolve = "takeiteasy.cli:evolve_main"
+tie-league = "takeiteasy.cli:league_main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/takeiteasy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Importorskip guards must precede the imports they protect.
+"tests/test_az.py" = ["E402"]
+"tests/test_env.py" = ["E402"]
+"tests/test_evolution.py" = ["E402"]
+"tests/test_search.py" = ["E402"]

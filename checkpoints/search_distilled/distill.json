@@ -1,0 +1,10 @@
+{
+  "source": "checkpoints/evolution_v2/best.pt",
+  "search_depth": 2,
+  "search_width": 4,
+  "games": 120,
+  "steps": 6000,
+  "lr": 0.0005,
+  "eval_one_ply_before": 101.535,
+  "eval_one_ply": 101.14
+}

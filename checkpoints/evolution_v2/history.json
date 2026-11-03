@@ -1,0 +1,1378 @@
+[
+  {
+    "generation": 1,
+    "best_fitness": 100.7734375,
+    "best_name": "warm-001",
+    "mean_fitness": 95.69173177083334,
+    "worst_fitness": 89.14322916666667,
+    "spread": 11.630208333333329,
+    "improved": true,
+    "generation_seconds": 3.294880674999149,
+    "elapsed_seconds": 3.2948844420025125,
+    "individuals": [
+      {
+        "name": "warm-001",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 100.7734375,
+        "std": 28.37551803228023,
+        "parents": []
+      },
+      {
+        "name": "warm-006",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 99.11197916666667,
+        "std": 28.244292606346143,
+        "parents": []
+      },
+      {
+        "name": "warm-008",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 96.52864583333333,
+        "std": 27.626304875659706,
+        "parents": []
+      },
+      {
+        "name": "warm-007",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 96.20052083333333,
+        "std": 26.67393585310198,
+        "parents": []
+      },
+      {
+        "name": "warm-002",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 95.90364583333333,
+        "std": 30.013340562288285,
+        "parents": []
+      },
+      {
+        "name": "warm-003",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 95.11979166666667,
+        "std": 29.068188940660384,
+        "parents": []
+      },
+      {
+        "name": "warm-005",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 92.75260416666667,
+        "std": 28.6681578492291,
+        "parents": []
+      },
+      {
+        "name": "warm-004",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 89.14322916666667,
+        "std": 27.87692082301205,
+        "parents": []
+      }
+    ]
+  },
+  {
+    "generation": 2,
+    "best_fitness": 100.7734375,
+    "best_name": "warm-001",
+    "mean_fitness": 98.8046875,
+    "worst_fitness": 96.52864583333333,
+    "spread": 4.244791666666671,
+    "improved": false,
+    "generation_seconds": 47.21207029199286,
+    "elapsed_seconds": 50.50751744900481,
+    "individuals": [
+      {
+        "name": "warm-001",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 100.7734375,
+        "std": 28.37551803228023,
+        "parents": []
+      },
+      {
+        "name": "warm-006",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 99.11197916666667,
+        "std": 28.244292606346143,
+        "parents": []
+      },
+      {
+        "name": "warm-008",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 96.52864583333333,
+        "std": 27.626304875659706,
+        "parents": []
+      }
+    ]
+  },
+  {
+    "generation": 3,
+    "best_fitness": 102.53125,
+    "best_name": "child-011",
+    "mean_fitness": 98.43294270833333,
+    "worst_fitness": 93.4375,
+    "spread": 9.09375,
+    "improved": true,
+    "generation_seconds": 1.9504548750046524,
+    "elapsed_seconds": 52.45869054500508,
+    "individuals": [
+      {
+        "name": "child-011",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 102.53125,
+        "std": 28.63098668291926,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      },
+      {
+        "name": "warm-001",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 100.7734375,
+        "std": 28.37551803228023,
+        "parents": []
+      },
+      {
+        "name": "child-010",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 100.34114583333333,
+        "std": 28.48337919478187,
+        "parents": [
+          "warm-001",
+          "warm-008"
+        ]
+      },
+      {
+        "name": "child-009",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 99.125,
+        "std": 27.946656776795322,
+        "parents": [
+          "warm-001",
+          "warm-006"
+        ]
+      },
+      {
+        "name": "warm-006",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 99.11197916666667,
+        "std": 28.244292606346143,
+        "parents": []
+      },
+      {
+        "name": "warm-008",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 96.52864583333333,
+        "std": 27.626304875659706,
+        "parents": []
+      },
+      {
+        "name": "mutant-013",
+        "generation": 2,
+        "origin": "mutant",
+        "fitness": 95.61458333333333,
+        "std": 27.6541587407703,
+        "parents": [
+          "warm-008",
+          "warm-006"
+        ]
+      },
+      {
+        "name": "mutant-012",
+        "generation": 2,
+        "origin": "mutant",
+        "fitness": 93.4375,
+        "std": 25.806698298762154,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 4,
+    "best_fitness": 102.53125,
+    "best_name": "child-011",
+    "mean_fitness": 101.21527777777777,
+    "worst_fitness": 100.34114583333333,
+    "spread": 2.1901041666666714,
+    "improved": false,
+    "generation_seconds": 94.12277050899866,
+    "elapsed_seconds": 146.58220764100406,
+    "individuals": [
+      {
+        "name": "child-011",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 102.53125,
+        "std": 28.63098668291926,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      },
+      {
+        "name": "warm-001",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 100.7734375,
+        "std": 28.37551803228023,
+        "parents": []
+      },
+      {
+        "name": "child-010",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 100.34114583333333,
+        "std": 28.48337919478187,
+        "parents": [
+          "warm-001",
+          "warm-008"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 5,
+    "best_fitness": 102.56510416666667,
+    "best_name": "child-015",
+    "mean_fitness": 100.65462239583334,
+    "worst_fitness": 97.13541666666667,
+    "spread": 5.4296875,
+    "improved": true,
+    "generation_seconds": 9.21215784499509,
+    "elapsed_seconds": 155.795306677006,
+    "individuals": [
+      {
+        "name": "child-015",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.56510416666667,
+        "std": 28.279039848990912,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-014",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.5390625,
+        "std": 28.583458487752907,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-011",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 102.53125,
+        "std": 28.63098668291926,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      },
+      {
+        "name": "warm-001",
+        "generation": 0,
+        "origin": "warm",
+        "fitness": 100.7734375,
+        "std": 28.37551803228023,
+        "parents": []
+      },
+      {
+        "name": "child-010",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 100.34114583333333,
+        "std": 28.48337919478187,
+        "parents": [
+          "warm-001",
+          "warm-008"
+        ]
+      },
+      {
+        "name": "child-017",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 100.27864583333333,
+        "std": 26.519704982011003,
+        "parents": [
+          "warm-001",
+          "child-011"
+        ]
+      },
+      {
+        "name": "child-016",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 99.07291666666667,
+        "std": 28.552854787097132,
+        "parents": [
+          "warm-001",
+          "child-010"
+        ]
+      },
+      {
+        "name": "child-018",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 97.13541666666667,
+        "std": 27.371049864039232,
+        "parents": [
+          "child-010",
+          "warm-001"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 6,
+    "best_fitness": 102.56510416666667,
+    "best_name": "child-015",
+    "mean_fitness": 102.5451388888889,
+    "worst_fitness": 102.53125,
+    "spread": 0.033854166666671404,
+    "improved": false,
+    "generation_seconds": 118.42561033800303,
+    "elapsed_seconds": 274.2218354850047,
+    "individuals": [
+      {
+        "name": "child-015",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.56510416666667,
+        "std": 28.279039848990912,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-014",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.5390625,
+        "std": 28.583458487752907,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-011",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 102.53125,
+        "std": 28.63098668291926,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 7,
+    "best_fitness": 102.56510416666667,
+    "best_name": "child-015",
+    "mean_fitness": 100.37369791666667,
+    "worst_fitness": 92.3203125,
+    "spread": 10.244791666666671,
+    "improved": false,
+    "generation_seconds": 2.7531980450003175,
+    "elapsed_seconds": 276.9763606359993,
+    "individuals": [
+      {
+        "name": "child-015",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.56510416666667,
+        "std": 28.279039848990912,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-014",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.5390625,
+        "std": 28.583458487752907,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-011",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 102.53125,
+        "std": 28.63098668291926,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      },
+      {
+        "name": "child-022",
+        "generation": 6,
+        "origin": "child",
+        "fitness": 101.07291666666667,
+        "std": 28.532417525095713,
+        "parents": [
+          "child-014",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-023",
+        "generation": 6,
+        "origin": "child",
+        "fitness": 101.0234375,
+        "std": 28.72139832105894,
+        "parents": [
+          "child-011",
+          "child-014"
+        ]
+      },
+      {
+        "name": "child-021",
+        "generation": 6,
+        "origin": "child",
+        "fitness": 100.984375,
+        "std": 27.2081055176463,
+        "parents": [
+          "child-014",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-020",
+        "generation": 6,
+        "origin": "child",
+        "fitness": 99.953125,
+        "std": 28.152170035973693,
+        "parents": [
+          "child-015",
+          "child-011"
+        ]
+      },
+      {
+        "name": "mutant-019",
+        "generation": 6,
+        "origin": "mutant",
+        "fitness": 92.3203125,
+        "std": 28.990012718216317,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 8,
+    "best_fitness": 102.56510416666667,
+    "best_name": "child-015",
+    "mean_fitness": 102.5451388888889,
+    "worst_fitness": 102.53125,
+    "spread": 0.033854166666671404,
+    "improved": false,
+    "generation_seconds": 49.50371388500207,
+    "elapsed_seconds": 326.4823887599996,
+    "individuals": [
+      {
+        "name": "child-015",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.56510416666667,
+        "std": 28.279039848990912,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-014",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.5390625,
+        "std": 28.583458487752907,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-011",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 102.53125,
+        "std": 28.63098668291926,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 9,
+    "best_fitness": 102.56510416666667,
+    "best_name": "child-015",
+    "mean_fitness": 100.69108072916666,
+    "worst_fitness": 96.09114583333333,
+    "spread": 6.473958333333343,
+    "improved": false,
+    "generation_seconds": 2.6287279419993865,
+    "elapsed_seconds": 329.112863113005,
+    "individuals": [
+      {
+        "name": "child-015",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.56510416666667,
+        "std": 28.279039848990912,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-014",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.5390625,
+        "std": 28.583458487752907,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-011",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 102.53125,
+        "std": 28.63098668291926,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      },
+      {
+        "name": "child-024",
+        "generation": 8,
+        "origin": "child",
+        "fitness": 101.765625,
+        "std": 26.303561736503323,
+        "parents": [
+          "child-015",
+          "child-011"
+        ]
+      },
+      {
+        "name": "child-026",
+        "generation": 8,
+        "origin": "child",
+        "fitness": 100.96875,
+        "std": 29.552549637961302,
+        "parents": [
+          "child-014",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-027",
+        "generation": 8,
+        "origin": "child",
+        "fitness": 100.25520833333333,
+        "std": 29.465507270478092,
+        "parents": [
+          "child-014",
+          "child-015"
+        ]
+      },
+      {
+        "name": "mutant-028",
+        "generation": 8,
+        "origin": "mutant",
+        "fitness": 98.8125,
+        "std": 29.88417310355656,
+        "parents": [
+          "child-011",
+          "child-014"
+        ]
+      },
+      {
+        "name": "mutant-025",
+        "generation": 8,
+        "origin": "mutant",
+        "fitness": 96.09114583333333,
+        "std": 27.524979653708485,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 10,
+    "best_fitness": 102.56510416666667,
+    "best_name": "child-015",
+    "mean_fitness": 102.5451388888889,
+    "worst_fitness": 102.53125,
+    "spread": 0.033854166666671404,
+    "improved": false,
+    "generation_seconds": 63.82698769000126,
+    "elapsed_seconds": 392.9413274920007,
+    "individuals": [
+      {
+        "name": "child-015",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.56510416666667,
+        "std": 28.279039848990912,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-014",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.5390625,
+        "std": 28.583458487752907,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-011",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 102.53125,
+        "std": 28.63098668291926,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 11,
+    "best_fitness": 102.90885416666667,
+    "best_name": "child-030",
+    "mean_fitness": 102.35188802083334,
+    "worst_fitness": 101.27604166666667,
+    "spread": 1.6328125,
+    "improved": true,
+    "generation_seconds": 2.7381086019959184,
+    "elapsed_seconds": 395.68154855000466,
+    "individuals": [
+      {
+        "name": "child-030",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.90885416666667,
+        "std": 26.482394402138173,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      },
+      {
+        "name": "child-031",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.73958333333333,
+        "std": 29.0217213162783,
+        "parents": [
+          "child-014",
+          "child-011"
+        ]
+      },
+      {
+        "name": "child-015",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.56510416666667,
+        "std": 28.279039848990912,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-014",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.5390625,
+        "std": 28.583458487752907,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-011",
+        "generation": 2,
+        "origin": "child",
+        "fitness": 102.53125,
+        "std": 28.63098668291926,
+        "parents": [
+          "warm-006",
+          "warm-008"
+        ]
+      },
+      {
+        "name": "child-029",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.29166666666667,
+        "std": 27.259236457065743,
+        "parents": [
+          "child-015",
+          "child-011"
+        ]
+      },
+      {
+        "name": "child-032",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 101.96354166666667,
+        "std": 29.100378075263283,
+        "parents": [
+          "child-014",
+          "child-015"
+        ]
+      },
+      {
+        "name": "mutant-033",
+        "generation": 10,
+        "origin": "mutant",
+        "fitness": 101.27604166666667,
+        "std": 28.0744332266613,
+        "parents": [
+          "child-011",
+          "child-014"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 12,
+    "best_fitness": 102.90885416666667,
+    "best_name": "child-030",
+    "mean_fitness": 102.73784722222223,
+    "worst_fitness": 102.56510416666667,
+    "spread": 0.34375,
+    "improved": false,
+    "generation_seconds": 134.05336403900583,
+    "elapsed_seconds": 529.7367977560061,
+    "individuals": [
+      {
+        "name": "child-030",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.90885416666667,
+        "std": 26.482394402138173,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      },
+      {
+        "name": "child-031",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.73958333333333,
+        "std": 29.0217213162783,
+        "parents": [
+          "child-014",
+          "child-011"
+        ]
+      },
+      {
+        "name": "child-015",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.56510416666667,
+        "std": 28.279039848990912,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 13,
+    "best_fitness": 102.9921875,
+    "best_name": "child-036",
+    "mean_fitness": 101.09407552083334,
+    "worst_fitness": 95.8359375,
+    "spread": 7.15625,
+    "improved": true,
+    "generation_seconds": 12.948032772997976,
+    "elapsed_seconds": 542.6893661290014,
+    "individuals": [
+      {
+        "name": "child-036",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 102.9921875,
+        "std": 28.991062584841163,
+        "parents": [
+          "child-031",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-030",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.90885416666667,
+        "std": 26.482394402138173,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      },
+      {
+        "name": "child-031",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.73958333333333,
+        "std": 29.0217213162783,
+        "parents": [
+          "child-014",
+          "child-011"
+        ]
+      },
+      {
+        "name": "child-015",
+        "generation": 4,
+        "origin": "child",
+        "fitness": 102.56510416666667,
+        "std": 28.279039848990912,
+        "parents": [
+          "child-011",
+          "warm-001"
+        ]
+      },
+      {
+        "name": "child-034",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 102.37760416666667,
+        "std": 29.373149205694354,
+        "parents": [
+          "child-030",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-038",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 100.48958333333333,
+        "std": 28.971338132018037,
+        "parents": [
+          "child-015",
+          "child-031"
+        ]
+      },
+      {
+        "name": "child-035",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 98.84375,
+        "std": 29.806433912901532,
+        "parents": [
+          "child-030",
+          "child-015"
+        ]
+      },
+      {
+        "name": "mutant-037",
+        "generation": 12,
+        "origin": "mutant",
+        "fitness": 95.8359375,
+        "std": 26.406017704229725,
+        "parents": [
+          "child-031",
+          "child-015"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 14,
+    "best_fitness": 102.9921875,
+    "best_name": "child-036",
+    "mean_fitness": 102.88020833333333,
+    "worst_fitness": 102.73958333333333,
+    "spread": 0.2526041666666714,
+    "improved": false,
+    "generation_seconds": 70.33324761699623,
+    "elapsed_seconds": 613.0284165900011,
+    "individuals": [
+      {
+        "name": "child-036",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 102.9921875,
+        "std": 28.991062584841163,
+        "parents": [
+          "child-031",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-030",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.90885416666667,
+        "std": 26.482394402138173,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      },
+      {
+        "name": "child-031",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.73958333333333,
+        "std": 29.0217213162783,
+        "parents": [
+          "child-014",
+          "child-011"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 15,
+    "best_fitness": 102.9921875,
+    "best_name": "child-036",
+    "mean_fitness": 101.3037109375,
+    "worst_fitness": 97.68489583333333,
+    "spread": 5.307291666666671,
+    "improved": false,
+    "generation_seconds": 2.4194891049992293,
+    "elapsed_seconds": 615.4499685310002,
+    "individuals": [
+      {
+        "name": "child-036",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 102.9921875,
+        "std": 28.991062584841163,
+        "parents": [
+          "child-031",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-030",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.90885416666667,
+        "std": 26.482394402138173,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      },
+      {
+        "name": "child-031",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.73958333333333,
+        "std": 29.0217213162783,
+        "parents": [
+          "child-014",
+          "child-011"
+        ]
+      },
+      {
+        "name": "child-043",
+        "generation": 14,
+        "origin": "child",
+        "fitness": 102.0,
+        "std": 27.818515267114215,
+        "parents": [
+          "child-031",
+          "child-036"
+        ]
+      },
+      {
+        "name": "mutant-041",
+        "generation": 14,
+        "origin": "mutant",
+        "fitness": 101.8828125,
+        "std": 28.936250268302626,
+        "parents": [
+          "child-030",
+          "child-036"
+        ]
+      },
+      {
+        "name": "child-040",
+        "generation": 14,
+        "origin": "child",
+        "fitness": 100.80208333333333,
+        "std": 27.01306388878763,
+        "parents": [
+          "child-036",
+          "child-031"
+        ]
+      },
+      {
+        "name": "child-042",
+        "generation": 14,
+        "origin": "child",
+        "fitness": 99.41927083333333,
+        "std": 28.96709238316788,
+        "parents": [
+          "child-030",
+          "child-031"
+        ]
+      },
+      {
+        "name": "mutant-039",
+        "generation": 14,
+        "origin": "mutant",
+        "fitness": 97.68489583333333,
+        "std": 29.354020540023974,
+        "parents": [
+          "child-036",
+          "child-030"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 16,
+    "best_fitness": 102.9921875,
+    "best_name": "child-036",
+    "mean_fitness": 102.88020833333333,
+    "worst_fitness": 102.73958333333333,
+    "spread": 0.2526041666666714,
+    "improved": false,
+    "generation_seconds": 66.11223611800233,
+    "elapsed_seconds": 681.5689459500063,
+    "individuals": [
+      {
+        "name": "child-036",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 102.9921875,
+        "std": 28.991062584841163,
+        "parents": [
+          "child-031",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-030",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.90885416666667,
+        "std": 26.482394402138173,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      },
+      {
+        "name": "child-031",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.73958333333333,
+        "std": 29.0217213162783,
+        "parents": [
+          "child-014",
+          "child-011"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 17,
+    "best_fitness": 104.75520833333333,
+    "best_name": "child-045",
+    "mean_fitness": 101.92805989583334,
+    "worst_fitness": 99.0859375,
+    "spread": 5.669270833333329,
+    "improved": true,
+    "generation_seconds": 2.3532845879963133,
+    "elapsed_seconds": 683.9243269940052,
+    "individuals": [
+      {
+        "name": "child-045",
+        "generation": 16,
+        "origin": "child",
+        "fitness": 104.75520833333333,
+        "std": 27.454365051358664,
+        "parents": [
+          "child-036",
+          "child-031"
+        ]
+      },
+      {
+        "name": "child-036",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 102.9921875,
+        "std": 28.991062584841163,
+        "parents": [
+          "child-031",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-030",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.90885416666667,
+        "std": 26.482394402138173,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      },
+      {
+        "name": "child-031",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.73958333333333,
+        "std": 29.0217213162783,
+        "parents": [
+          "child-014",
+          "child-011"
+        ]
+      },
+      {
+        "name": "mutant-044",
+        "generation": 16,
+        "origin": "mutant",
+        "fitness": 102.65364583333333,
+        "std": 28.376052426143296,
+        "parents": [
+          "child-036",
+          "child-031"
+        ]
+      },
+      {
+        "name": "mutant-046",
+        "generation": 16,
+        "origin": "mutant",
+        "fitness": 100.22395833333333,
+        "std": 29.45762933432125,
+        "parents": [
+          "child-030",
+          "child-031"
+        ]
+      },
+      {
+        "name": "child-048",
+        "generation": 16,
+        "origin": "child",
+        "fitness": 100.06510416666667,
+        "std": 29.322442894152186,
+        "parents": [
+          "child-031",
+          "child-036"
+        ]
+      },
+      {
+        "name": "child-047",
+        "generation": 16,
+        "origin": "child",
+        "fitness": 99.0859375,
+        "std": 27.070613875186265,
+        "parents": [
+          "child-030",
+          "child-031"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 18,
+    "best_fitness": 104.75520833333333,
+    "best_name": "child-045",
+    "mean_fitness": 103.55208333333333,
+    "worst_fitness": 102.90885416666667,
+    "spread": 1.8463541666666572,
+    "improved": false,
+    "generation_seconds": 75.81526266000583,
+    "elapsed_seconds": 759.7427802930033,
+    "individuals": [
+      {
+        "name": "child-045",
+        "generation": 16,
+        "origin": "child",
+        "fitness": 104.75520833333333,
+        "std": 27.454365051358664,
+        "parents": [
+          "child-036",
+          "child-031"
+        ]
+      },
+      {
+        "name": "child-036",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 102.9921875,
+        "std": 28.991062584841163,
+        "parents": [
+          "child-031",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-030",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.90885416666667,
+        "std": 26.482394402138173,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      }
+    ]
+  },
+  {
+    "generation": 19,
+    "best_fitness": 107.0234375,
+    "best_name": "child-050",
+    "mean_fitness": 103.39908854166666,
+    "worst_fitness": 100.87760416666667,
+    "spread": 6.145833333333329,
+    "improved": true,
+    "generation_seconds": 2.5347290909994626,
+    "elapsed_seconds": 762.2798889320038,
+    "individuals": [
+      {
+        "name": "child-050",
+        "generation": 18,
+        "origin": "child",
+        "fitness": 107.0234375,
+        "std": 29.153186872969144,
+        "parents": [
+          "child-045",
+          "child-036"
+        ]
+      },
+      {
+        "name": "mutant-051",
+        "generation": 18,
+        "origin": "mutant",
+        "fitness": 105.01302083333333,
+        "std": 27.75492331025073,
+        "parents": [
+          "child-036",
+          "child-030"
+        ]
+      },
+      {
+        "name": "child-045",
+        "generation": 16,
+        "origin": "child",
+        "fitness": 104.75520833333333,
+        "std": 27.454365051358664,
+        "parents": [
+          "child-036",
+          "child-031"
+        ]
+      },
+      {
+        "name": "child-036",
+        "generation": 12,
+        "origin": "child",
+        "fitness": 102.9921875,
+        "std": 28.991062584841163,
+        "parents": [
+          "child-031",
+          "child-015"
+        ]
+      },
+      {
+        "name": "child-030",
+        "generation": 10,
+        "origin": "child",
+        "fitness": 102.90885416666667,
+        "std": 26.482394402138173,
+        "parents": [
+          "child-015",
+          "child-014"
+        ]
+      },
+      {
+        "name": "child-049",
+        "generation": 18,
+        "origin": "child",
+        "fitness": 102.3515625,
+        "std": 27.504617939089073,
+        "parents": [
+          "child-045",
+          "child-036"
+        ]
+      },
+      {
+        "name": "child-053",
+        "generation": 18,
+        "origin": "child",
+        "fitness": 101.27083333333333,
+        "std": 28.975646802770232,
+        "parents": [
+          "child-030",
+          "child-045"
+        ]
+      },
+      {
+        "name": "child-052",
+        "generation": 18,
+        "origin": "child",
+        "fitness": 100.87760416666667,
+        "std": 27.26381756883378,
+        "parents": [
+          "child-036",
+          "child-045"
+        ]
+      }
+    ]
+  }
+]
