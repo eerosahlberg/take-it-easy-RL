@@ -258,6 +258,18 @@ def train_main(argv: list[str] | None = None) -> int:
         default=None,
         help="warm-start the network from this checkpoint",
     )
+    parser.add_argument(
+        "--max-candidates",
+        type=int,
+        default=4,
+        help="self-play lookahead/target width: score this many top-prior cells",
+    )
+    parser.add_argument(
+        "--policy-temperature",
+        type=float,
+        default=6.0,
+        help="temperature (score points) of the self-play policy target (higher = softer)",
+    )
     args = parser.parse_args(argv)
 
     import torch
@@ -281,6 +293,8 @@ def train_main(argv: list[str] | None = None) -> int:
         value_loss=args.value_loss,
         risk=args.risk,
         risk_start=args.risk_start,
+        max_candidates=args.max_candidates,
+        policy_temperature=args.policy_temperature,
     )
     trainer = Trainer(config)
     if args.init_from:

@@ -137,7 +137,7 @@ primary metric here.
 | `render.py`             | ASCII board and per-line score breakdown                                                         |
 | `baselines/`            | `random`, `greedy`, `expectimax`, `mcts`, `exact_tail`                                           |
 | `az/`                   | `net` (MLP **and** relational graph net, optional **distributional** quantile head), `selfplay`, **`search`** (expectimax), `trainer`, `evolution`, `agent` |
-| `eval/`                 | `benchmark` (points/round, CI, head-to-head), **`match`** (match win rate / consistency), `elo`  |
+| `eval/`                | `benchmark` (points/round, CI, head-to-head), **`match`** (match win rate / consistency), `elo`, **`visualize`** (score-distribution and training-curve reports) |
 | `league.py`             | shared-draw round-robin with Elo                                                                 |
 | `cli.py`, `__main__.py` | `play` / `bench` / `train` / **`evolve`** / `league` / **`match`** commands                      |
 
@@ -422,13 +422,15 @@ Caveats: still higher variance (std ~29) and the wide search is slow (~5–8 s/g
 single-threaded). What does **not** help, now measured: play-time `risk` (its
 lower-tail tightening is *exactly* offset by a lower mean, so it loses paired
 matches — see §7), deeper search (depth-3 ~90 s/game, and even at matched width
-depth-3 does not beat depth-2), more capacity (training loss is flat), and learned
-**attention** over lines (`--arch relational_attn`) — it trains *slower* than the
-fixed mean aggregation (one-ply 70.1 vs 81.9 at iteration 6, same budget), so the
-network is not the binding constraint. One free win remains: the **exact endgame**
-(`--endgame-limit 3`) adds **+1 pt** and lifts p10 120 → 126 at no measurable
-slowdown. The relational prior is still the clear best, and it *wants* width where
-the MLP did not.
+depth-3 does not beat depth-2), more capacity (training loss is flat), learned
+**attention** over lines (`--arch relational_attn` — trains *slower* than fixed
+mean aggregation, one-ply 70.1 vs 81.9 at iteration 6), and **widening/softening
+the self-play policy target** to cover the top-14 cells the search expands
+(`--max-candidates 14 --policy-temperature 12`, fine-tuned from the champion:
+−4 pts/round at depth-2 width-14, and one-ply falls 129 → 126 over 3 iterations).
+One free win remains: the **exact endgame** (`--endgame-limit 3`) adds **+1 pt**
+and lifts p10 120 → 126 at no measurable slowdown. The relational prior is still
+the clear best, and it *wants* width where the MLP did not.
 
 ### Quantile calibration (and why refitting the value head *hurts*)
 
@@ -623,7 +625,10 @@ Coverage that matters most:
   the cost. The backbone is **not** the limit either: training value/policy loss is
   flat (~0.025 / ~1.2) across 30 iterations while play keeps rising, a larger
   **attention** unit trains *slower* than fixed mean aggregation at equal budget,
-  so extra parameters or richer message passing just fit the same data (see §8).
+  and widening the self-play policy target to cover the searched cells *lowers* the
+  mean (−4/round at w14). The value head's **ranking** is the binding constraint,
+  but it resists every attempt to strengthen it (refit, bootstrap, distil, widen) —
+  those change *how* it fits, and each change trades mean for smoothness.
 - **Consistency does not win paired matches.** Because every player faces the
   *same* draw stream, per-round variance largely cancels in the paired difference
   and the **mean decides**; risk-adjusting at play time tightens the tail (std
@@ -641,26 +646,26 @@ Coverage that matters most:
 > and it now beats the old MLP champion ~70 % of matches. The cheap knobs are
 > **exhausted**. Explicitly ruled out this round: deeper search (impractical *and*
 > no gain even when made cheap), more capacity (loss is flat), richer message
-> passing (attention trains slower), and play-time risk (loses paired matches).
-> The binding constraint is the **value head's ranking**, and every attempt to
-> improve it by fitting harder (refit, bootstrap, distil) has backfired — so the
-> remaining work is about *targets and data*, not size.
+> passing (attention trains slower), wider/softer policy targets (−4 pts at w14),
+> and play-time risk (loses paired matches). The binding constraint is the **value
+> head's ranking**, and every attempt to improve it by fitting harder (refit,
+> bootstrap, distil, widen) has backfired — so the remaining work is about
+> **data/targets and evidence**, and it should be gated on paired match win-rate.
 
-1. **Improve the value/policy *targets*, not the net.** The value head fits its
-   data as well as it can (flat loss) and the net can't be out-expressed (attention
-   slower, capacity flat); what limits play is the quality of the self-play targets
-   and the leaf estimates. Worth trying: **depth-2 self-play at a cheap width** to
-   generate targets the deployment search agrees with (carefully — policy
-   distillation and value bootstrapping both regressed, so gate on paired matches),
-   and **tail-weighted quantile levels** (`0.05, 0.15, 0.3, 0.5, 0.7`).
+1. **Depth-2 self-play targets — the last untested target idea, and the risky one.**
+   Train the net to predict *the search it actually deploys* (depth-2 at a cheap
+   width) rather than the one-ply move. Value bootstrapping and policy distillation
+   both regressed, so this must be validated by paired match win-rate, not one-ply
+   mean, and may well fail the same way — but it is the only route left that changes
+   the *target* rather than the fit.
 2. **Match-aware selection, as the tuning signal.** We added `eval/match.py` but
    still pick widths/checkpoints by one-ply mean. Selecting by **paired match
    win-rate** is the objective and is free to adopt (the width and endgame choices
    above were already validated this way).
 3. **Cheaper, better search (engineering).** Vectorising the node assembly and a
    sampled root cut depth-3 ~8× (92 → 12 s/game) — extending that (a batched leaf
-   value, no Python tree walk) would let us revisit depth cheaply and speed up every
-   sweep, even if depth itself stays flat.
+   value, no Python tree walk) would speed up every sweep even if depth itself stays
+   flat.
 4. **Harden the evidence.** A multi-seed regression over a checkpoint league
    (greedy / `evolution_v2` / MLP champion / relational) so wins are measured
    across seeds and opponents, not one seed.
@@ -685,6 +690,28 @@ Development helpers in `scripts/`: `measure_throughput.py` (engine speed),
 `policy_improvement.py` (search-target policy distillation),
 `bench_risk.py` (risk / match-consistency sweep over checkpoints), and
 `bench_width.py` (search-width curve for a checkpoint).
+
+### Visualising performance
+
+`tie-visualize` (or `python -m takeiteasy visualize`) compares any mix of
+checkpoints and the `random`/`greedy` baselines on shared draws and writes two
+reports: a static multi-panel figure (per-round score distributions, the score
+CDF, a box plot, match totals, a head-to-head win-rate matrix and a summary
+table) and a single self-contained interactive HTML file with the same charts
+plus training-progress curves. It shares one data-collection path with the
+benchmark harness, so every agent sees identical draws.
+
+```
+# distributions for the champion vs baselines, plus the champion's learning curve
+python -m takeiteasy visualize --agents random,greedy \
+    --checkpoints checkpoints/relational_long/best.pt \
+    --episodes 200 --rounds 4 --search-depth 2 --search-width 14 --endgame-limit 3 \
+    --history checkpoints/relational_long/history.json --out viz/performance
+```
+
+The static report needs the `viz` extra (`pip install -e ".[viz]"`); the HTML
+file has no dependencies (it loads Plotly from a CDN, so it needs a browser with
+internet to view).
 
 ## License
 
