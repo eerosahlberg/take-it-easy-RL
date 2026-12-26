@@ -29,7 +29,7 @@ from ..numpy_batch import BatchGame
 from ..tiles import N_TILES_PER_ROUND
 from .net import NET_OUTPUT_SCALE, PolicyValueNet
 
-__all__ = ["SelfPlayConfig", "play_games", "select_actions", "SelfPlayBatch"]
+__all__ = ["SelfPlayConfig", "play_games", "select_actions", "SelfPlayBatch", "leaf_values"]
 
 
 class SelfPlayConfig:
@@ -44,6 +44,8 @@ class SelfPlayConfig:
         epsilon: float = 0.0,
         max_candidates: int = 6,
         endgame_limit: int = 0,
+        n_quantiles: int = 1,
+        risk: float = 0.0,
         seed: int | None = None,
     ):
         #: Whether to refine the policy with a value-head lookahead.
@@ -54,6 +56,13 @@ class SelfPlayConfig:
         #: Temperature (in score points) of the improved policy target.
         self.policy_temperature = policy_temperature
         self.epsilon = epsilon
+        #: Quantiles predicted by the value head (1 = scalar).  Only matters when
+        #: the network was built distributionally.
+        self.n_quantiles = max(1, int(n_quantiles))
+        #: Risk-adjustment of the value used for lookahead / targets.  ``0`` is
+        #: the mean, ``> 0`` favours the lower (CVaR-like) tail -- the consistent
+        #: choice -- and ``< 0`` favours the upper tail.
+        self.risk = float(risk)
         #: Evaluate only this many top-prior candidate moves.  The policy head
         #: already ranks the 19 cells, so scoring all of them is wasted work:
         #: this is what makes one-ply lookahead cheap enough for mass self-play.
@@ -65,6 +74,17 @@ class SelfPlayConfig:
         #: in the tail and it removes the network's large endgame error.
         self.endgame_limit = int(endgame_limit)
         self.rng = np.random.default_rng(seed)
+
+
+def leaf_values(net: PolicyValueNet, obs, risk: float):
+    """Value estimates for a batch of (child) observations, risk-adjusted.
+
+    ``risk == 0`` (or a scalar net) reproduces the historical mean value exactly.
+    """
+    if risk != 0.0 and getattr(net, "n_quantiles", 1) > 1:
+        return net.risk_value(obs, risk)
+    _, value = net(obs)
+    return value
 
 
 def _child_batch_observations(
@@ -127,7 +147,7 @@ def select_actions(
     masked_probs = np.where(mask_np, probs, -np.inf)
     ranked = np.argsort(-masked_probs, axis=1)[:, :k]
     child_obs, _ = _child_batch_observations(game, ranked, k)
-    _, child_value = net(torch.from_numpy(child_obs))
+    child_value = leaf_values(net, torch.from_numpy(child_obs), config.risk)
 
     # Scatter the evaluated values back into full (n, 19) score arrays.  When
     # fewer than k cells are empty, ``ranked`` still contains occupied cells, so

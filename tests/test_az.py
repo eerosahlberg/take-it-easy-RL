@@ -38,6 +38,82 @@ def test_masked_probabilities_respect_the_mask():
     assert torch.allclose(probs.sum(dim=1), torch.ones(2), atol=1e-5)
 
 
+def test_relational_net_shapes_and_risk():
+    from takeiteasy.az.net import RelationalPolicyValueNet
+
+    net = RelationalPolicyValueNet(hidden=16, depth=2, n_quantiles=5)
+    assert net.arch == "relational"
+    obs = torch.zeros(4, net.input_size)
+    logits, value = net(obs)
+    _, quantiles = net.forward_quantiles(obs)
+    assert logits.shape == (4, 19)
+    assert value.shape == (4,)
+    assert quantiles.shape == (4, 5)
+    assert torch.allclose(value, quantiles.mean(dim=-1))
+    assert net.risk_value(obs, 0.5).shape == (4,)
+    # The graph constants must stay out of the checkpoint.
+    assert not any("_l2c" in key for key in net.state_dict())
+
+
+def test_build_net_and_config_roundtrip():
+    from takeiteasy.az.net import build_net, net_from_config
+
+    for arch in ("mlp", "relational"):
+        net = build_net(arch=arch, hidden=16, depth=2, n_quantiles=3)
+        rebuilt = net_from_config(net.config_dict())
+        assert type(rebuilt) is type(net)
+        rebuilt.load_state_dict(net.state_dict())  # shapes match exactly
+        assert rebuilt.n_quantiles == 3
+
+
+def test_distributional_value_head_shapes():
+    net = PolicyValueNet(hidden=32, depth=1, n_quantiles=5)
+    obs = torch.zeros(3, net.input_size)
+    logits, value = net(obs)
+    _, quantiles = net.forward_quantiles(obs)
+    assert logits.shape == (3, 19)
+    assert value.shape == (3,)
+    assert quantiles.shape == (3, 5)
+    # The scalar value is the mean of the predicted quantiles.
+    assert torch.allclose(value, quantiles.mean(dim=-1))
+    assert torch.all(torch.abs(value) <= NET_OUTPUT_SCALE)
+
+
+def test_risk_value_is_mean_at_zero_and_scalar_net_ignores_risk():
+    net = PolicyValueNet(hidden=32, depth=1, n_quantiles=5)
+    obs = torch.randn(6, net.input_size)
+    _, value = net(obs)
+    assert torch.allclose(net.risk_value(obs, 0.0), value)
+    # A scalar network has no distribution to reweight.
+    scalar = PolicyValueNet(hidden=32, depth=1, n_quantiles=1)
+    _, scalar_value = scalar(obs)
+    assert torch.allclose(scalar.risk_value(obs, 0.8), scalar_value)
+
+
+def test_risk_leans_toward_the_lower_tail():
+    torch.manual_seed(1)
+    net = PolicyValueNet(hidden=16, depth=1, n_quantiles=5)
+    obs = torch.randn(50, net.input_size)
+    _, quantiles = net.forward_quantiles(obs)
+    mean = quantiles.mean(dim=-1)
+    lower = quantiles[:, :2].mean(dim=-1)
+    upper = quantiles[:, -2:].mean(dim=-1)
+    # Positive risk pulls toward the lower tail, negative toward the upper tail;
+    # the exact mix is the documented affine blend.
+    assert torch.allclose(net.risk_value(obs, 0.5), mean + 0.5 * (lower - mean))
+    assert torch.allclose(net.risk_value(obs, -0.5), mean - 0.5 * (upper - mean))
+    assert torch.allclose(net.risk_value(obs, 2.0), net.risk_value(obs, 1.0))
+
+
+def test_pinball_loss_matches_definition():
+    from takeiteasy.az.trainer import pinball_loss
+
+    levels = torch.tensor([0.25, 0.5, 0.75])
+    assert float(pinball_loss(torch.zeros(4, 3), torch.zeros(4), levels)) == 0.0
+    loss = pinball_loss(torch.full((1, 3), -1.0), torch.zeros(1), levels)
+    assert float(loss) == pytest.approx((0.25 + 0.5 + 0.75) / 3)
+
+
 def test_select_actions_respects_legality():
     net = PolicyValueNet(hidden=32, depth=1)
     game = BatchGame(8, seed=1)
@@ -143,3 +219,48 @@ def test_trainer_checkpoint_has_architecture(tmp_path):
     assert "state_dict" in payload
     reloaded = Trainer.load(path, TrainConfig(hidden=48, depth=2, out_dir=str(tmp_path)))
     assert reloaded.net.parameter_count() == trainer.net.parameter_count()
+
+
+def test_trainer_quantile_iteration_persists_architecture(tmp_path):
+    config = TrainConfig(
+        iterations=1,
+        games_per_iter=64,
+        train_steps_per_iter=40,
+        batch_size=64,
+        hidden=32,
+        depth=1,
+        eval_games=8,
+        out_dir=str(tmp_path),
+        n_quantiles=5,
+        value_loss="quantile",
+    )
+    trainer = Trainer(config)
+    history = trainer.run()
+    assert history[0]["loss_value"] >= 0.0
+    payload = torch.load(trainer.save("quantile.pt"), map_location="cpu", weights_only=False)
+    assert payload["config"]["n_quantiles"] == 5
+
+
+def test_trainer_relational_arch_checkpoint(tmp_path):
+    config = TrainConfig(
+        iterations=1,
+        games_per_iter=64,
+        train_steps_per_iter=30,
+        batch_size=64,
+        hidden=16,
+        depth=2,
+        arch="relational",
+        eval_games=8,
+        out_dir=str(tmp_path),
+    )
+    trainer = Trainer(config)
+    history = trainer.run()
+    assert history[0]["loss_value"] >= 0.0
+    path = trainer.save("rel.pt")
+    payload = torch.load(path, map_location="cpu", weights_only=False)
+    assert payload["config"]["arch"] == "relational"
+    # A reloaded relational checkpoint plays like the original.
+    loaded = NeuralAgent.load(path)
+    direct = NeuralAgent(trainer.net)
+    for seed in (3, 11):
+        assert loaded.act(GameState.new(seed=seed)) == direct.act(GameState.new(seed=seed))

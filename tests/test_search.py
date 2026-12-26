@@ -80,6 +80,84 @@ def test_deeper_search_sees_more_candidates():
     assert np.isfinite(d1).sum() <= 2
 
 
+def test_search_with_distributional_net_is_legal():
+    """A risk-adjusted search over a quantile net stays legal and complete."""
+    torch.manual_seed(2)
+    net = PolicyValueNet(hidden=32, depth=1, n_quantiles=3)
+    state = GameState.new(draw_sequence=random_draw_sequence(seed=3))
+    while not state.done:
+        bag = state.in_bag.copy()
+        bag[state.current] = False
+        cell = search_move(
+            net,
+            state.cells,
+            bag,
+            int(state.current),
+            SearchConfig(depth=2, width=3, risk=0.5, seed=0),
+        )
+        assert state.cells[cell] == -1
+        state.place(cell)
+    assert state.done
+
+
+def test_risk_reduce_matches_net_risk_value():
+    """The search's tail blend must equal the net's ``risk_value`` exactly."""
+    from takeiteasy.az.search import _risk_reduce
+
+    torch.manual_seed(3)
+    net = PolicyValueNet(hidden=16, depth=1, n_quantiles=5)
+    obs = torch.randn(7, net.input_size)
+    _, quantiles = net.forward_quantiles(obs)
+    quantiles_np = quantiles.detach().numpy()
+    for risk in (0.0, 0.5, -0.5, 1.0):
+        reduced = _risk_reduce(quantiles_np, risk)
+        expected = net.risk_value(obs, risk).detach().numpy()
+        assert np.allclose(reduced, expected, atol=1e-5)
+
+
+def test_distributional_search_marks_only_empty_cells():
+    torch.manual_seed(4)
+    net = PolicyValueNet(hidden=32, depth=1, n_quantiles=3)
+    state = GameState.new(draw_sequence=random_draw_sequence(seed=6))
+    for _ in range(3):
+        state.place(int(np.flatnonzero(state.cells == -1)[0]))
+    bag = state.in_bag.copy()
+    bag[state.current] = False
+    values = expectimax_values(
+        net, state.cells, bag, int(state.current), SearchConfig(depth=2, width=4, risk=0.5, seed=0)
+    )
+    occupied = state.cells != -1
+    assert np.all(~np.isfinite(values[occupied]))
+    assert np.isfinite(values).sum() >= 1
+
+
+def test_batched_root_values_matches_single_board():
+    """The vectorised root evaluator must equal the per-board search exactly."""
+    from takeiteasy.az.search import batched_root_values
+
+    net = _net(13)
+    for depth, width in [(1, 4), (2, 4), (2, 6)]:
+        for g in range(3):
+            state = GameState.new(draw_sequence=random_draw_sequence(seed=g))
+            for _ in range(g % 5):
+                state.place(int(np.flatnonzero(state.cells == -1)[0]))
+            bag = state.in_bag.copy()
+            bag[state.current] = False
+            config = SearchConfig(depth=depth, width=width, seed=0)
+            single = expectimax_values(net, state.cells, bag, int(state.current), config)
+            batched = batched_root_values(
+                net,
+                state.cells[None, :],
+                bag[None, :],
+                np.array([state.current]),
+                np.array([state.placements_left]),
+                SearchConfig(depth=depth, width=width, seed=0),
+            )[0]
+            finite = np.isfinite(single)
+            assert np.array_equal(finite, np.isfinite(batched))
+            assert np.allclose(single[finite], batched[finite], atol=1e-6)
+
+
 def test_exact_endgame_matches_the_solver():
     """With ``endgame_limit`` the searched values equal the exact solver's."""
     from takeiteasy.baselines.exact_tail import exact_action_values

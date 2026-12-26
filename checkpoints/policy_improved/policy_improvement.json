@@ -1,0 +1,14 @@
+{
+  "source": "checkpoints/quantile_curriculum/best.pt",
+  "games": 500,
+  "target_depth": 2,
+  "target_width": 8,
+  "steps": 2000,
+  "lr": 0.0005,
+  "policy_loss": 1.30637788772583,
+  "mean_w6_before": 146.1375,
+  "mean_w6_after": 141.875,
+  "mean_w10_before": 139.0625,
+  "mean_w10_after": 140.8,
+  "score_after": 141.875
+}

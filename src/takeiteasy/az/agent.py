@@ -14,7 +14,7 @@ import numpy as np
 import torch
 
 from ..game import GameState
-from .net import PolicyValueNet
+from .net import PolicyValueNet, net_from_config
 from .search import SearchConfig, search_move
 from .selfplay import SelfPlayConfig, select_actions
 
@@ -62,6 +62,7 @@ class NeuralAgent:
         endgame_limit: int = 0,
         search_depth: int = 1,
         search_width: int = 4,
+        risk: float = 0.0,
     ):
         self.net = net if net is not None else PolicyValueNet(hidden=128, depth=2)
         self.net.eval()
@@ -71,10 +72,12 @@ class NeuralAgent:
             policy_temperature=6.0,
             max_candidates=max_candidates,
             endgame_limit=endgame_limit,
+            n_quantiles=getattr(self.net, "n_quantiles", 1),
+            risk=risk,
         )
         #: Multi-ply expectimax search at play time (1 = the one-ply lookahead).
         self.search_config = SearchConfig(
-            depth=search_depth, width=search_width, endgame_limit=endgame_limit
+            depth=search_depth, width=search_width, endgame_limit=endgame_limit, risk=risk
         )
         self.search_depth = int(search_depth)
         self.name = name
@@ -95,9 +98,6 @@ class NeuralAgent:
     @classmethod
     def load(cls, path: str | Path, name: str = "neural", **kwargs) -> NeuralAgent:
         payload = torch.load(path, map_location="cpu", weights_only=False)
-        saved = payload["config"]
-        net = PolicyValueNet(
-            input_size=saved["input_size"], hidden=saved["hidden"], depth=saved["depth"]
-        )
+        net = net_from_config(payload["config"])
         net.load_state_dict(payload["state_dict"])
         return cls(net=net, name=name, **kwargs)

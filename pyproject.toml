@@ -31,6 +31,7 @@ tie-bench = "takeiteasy.cli:bench_main"
 tie-train = "takeiteasy.cli:train_main"
 tie-evolve = "takeiteasy.cli:evolve_main"
 tie-league = "takeiteasy.cli:league_main"
+tie-match = "takeiteasy.cli:match_main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/takeiteasy"]

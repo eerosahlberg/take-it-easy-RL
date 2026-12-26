@@ -27,10 +27,23 @@ from torch import nn
 
 from ..game import random_draw_sequence
 from ..numpy_batch import BatchGame
-from .net import NET_OUTPUT_SCALE, PolicyValueNet
+from .net import NET_OUTPUT_SCALE, build_net, net_from_config
 from .selfplay import SelfPlayConfig, play_games, select_actions
 
-__all__ = ["TrainConfig", "Trainer"]
+__all__ = ["TrainConfig", "Trainer", "pinball_loss"]
+
+
+def pinball_loss(
+    quantiles: torch.Tensor, target: torch.Tensor, levels: torch.Tensor
+) -> torch.Tensor:
+    """Mean pinball (quantile-regression) loss.
+
+    ``quantiles`` and ``target`` are scaled by ``NET_OUTPUT_SCALE`` (as ``value``
+    is); ``levels`` are the quantile levels in ``(0, 1)``.
+    """
+    error = target[:, None] - quantiles
+    tau = levels[None, :]
+    return torch.maximum(tau * error, (tau - 1.0) * error).mean()
 
 
 @dataclass
@@ -45,6 +58,19 @@ class TrainConfig:
     weight_decay: float = 1e-4
     hidden: int = 128
     depth: int = 2
+    #: Network architecture: ``"mlp"`` (flat) or ``"relational"`` (graph prior).
+    arch: str = "mlp"
+    #: Value-head quantiles (1 = scalar mean; >1 = distributional).
+    n_quantiles: int = 1
+    #: ``"mse"`` trains the scalar mean; ``"quantile"`` trains the pinball loss on
+    #: the realised-score distribution and lets play use a risk-adjusted value.
+    value_loss: str = "mse"
+    #: Risk adjustment used for self-play lookahead (0 = mean, >0 = lower tail).
+    risk: float = 0.0
+    #: If set, ``risk`` is annealed linearly from this value (iteration 1) to
+    #: ``risk`` (last iteration) -- a curriculum that learns the mean first, then
+    #: progressively prefers the robust lower tail.
+    risk_start: float | None = None
     eval_games: int = 512
     eval_seed: int = 12345
     lookahead: bool = True
@@ -67,7 +93,12 @@ class Trainer:
         self.config = config or TrainConfig()
         torch.manual_seed(self.config.seed)
         self.rng = np.random.default_rng(self.config.seed)
-        self.net = PolicyValueNet(hidden=self.config.hidden, depth=self.config.depth)
+        self.net = build_net(
+            arch=self.config.arch,
+            hidden=self.config.hidden,
+            depth=self.config.depth,
+            n_quantiles=self.config.n_quantiles,
+        )
         self.optimiser = torch.optim.AdamW(
             self.net.parameters(), lr=self.config.lr, weight_decay=self.config.weight_decay
         )
@@ -95,6 +126,8 @@ class Trainer:
             max_candidates=self.config.max_candidates,
             endgame_limit=self.config.endgame_limit,
             policy_temperature=self.config.policy_temperature,
+            n_quantiles=self.config.n_quantiles,
+            risk=self.config.risk,
         )
         chunks = []
         chunk_size = 512
@@ -127,11 +160,20 @@ class Trainer:
         stats = {"total": 0.0, "policy": 0.0, "value": 0.0}
         for _ in range(self.config.train_steps_per_iter):
             idx = torch.randint(0, n, (batch,))
-            logits, value = self.net(obs[idx])
+            logits, quantiles = self.net.forward_quantiles(obs[idx])
             logits = logits.masked_fill(~mask[idx], -1e9)
             log_probs = torch.log_softmax(logits, dim=-1)
             policy_loss = -(target_policy[idx] * log_probs).sum(dim=-1).mean()
-            value_loss = nn.functional.mse_loss(value / NET_OUTPUT_SCALE, target_value[idx])
+            if self.config.n_quantiles > 1 and self.config.value_loss == "quantile":
+                value_loss = pinball_loss(
+                    quantiles / NET_OUTPUT_SCALE,
+                    target_value[idx],
+                    self.net.quantile_levels,
+                )
+            else:
+                value_loss = nn.functional.mse_loss(
+                    quantiles.mean(dim=-1) / NET_OUTPUT_SCALE, target_value[idx]
+                )
             loss = policy_loss + value_loss
             self.optimiser.zero_grad()
             loss.backward()
@@ -148,12 +190,19 @@ class Trainer:
         history = []
         start = time.perf_counter()
         for iteration in range(1, self.config.iterations + 1):
+            if self.config.risk_start is not None and self.config.iterations > 1:
+                frac = (iteration - 1) / (self.config.iterations - 1)
+                risk = self.config.risk_start + frac * (self.config.risk - self.config.risk_start)
+            else:
+                risk = self.config.risk
             play_config = SelfPlayConfig(
                 lookahead=self.config.lookahead,
                 temperature=self.config.temperature,
                 max_candidates=self.config.max_candidates,
                 endgame_limit=self.config.endgame_limit,
                 policy_temperature=self.config.policy_temperature,
+                n_quantiles=self.config.n_quantiles,
+                risk=risk,
                 seed=int(self.rng.integers(1 << 30)),
             )
             self.net.eval()
@@ -206,11 +255,7 @@ class Trainer:
         torch.save(
             {
                 "state_dict": self.net.state_dict(),
-                "config": {
-                    "hidden": self.config.hidden,
-                    "depth": self.config.depth,
-                    "input_size": self.net.input_size,
-                },
+                "config": self.net.config_dict(),
                 "best_score": None if self.best_score == -np.inf else self.best_score,
             },
             path,
@@ -226,9 +271,7 @@ class Trainer:
         payload = torch.load(path, map_location="cpu", weights_only=False)
         saved = payload["config"]
         trainer = cls(config)
-        trainer.net = PolicyValueNet(
-            input_size=saved["input_size"], hidden=saved["hidden"], depth=saved["depth"]
-        )
+        trainer.net = net_from_config(saved)
         trainer.net.load_state_dict(payload["state_dict"])
         if payload.get("best_score") is not None:
             trainer.best_score = payload["best_score"]

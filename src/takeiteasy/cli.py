@@ -17,6 +17,7 @@ __all__ = [
     "train_main",
     "evolve_main",
     "league_main",
+    "match_main",
     "render_move_options",
 ]
 
@@ -128,6 +129,18 @@ def bench_main(argv: list[str] | None = None) -> int:
         help="neural agent expectimax depth (1 = one-ply lookahead)",
     )
     parser.add_argument("--search-width", type=int, default=4)
+    parser.add_argument(
+        "--risk",
+        type=float,
+        default=0.0,
+        help="neural agent risk adjustment (0 = mean, >0 = lower tail / consistency)",
+    )
+    parser.add_argument(
+        "--rounds",
+        type=int,
+        default=0,
+        help="if >1, also report match-level stats over this many rounds per match",
+    )
     args = parser.parse_args(argv)
 
     from .baselines import GreedyAgent, RandomAgent
@@ -147,6 +160,7 @@ def bench_main(argv: list[str] | None = None) -> int:
                 endgame_limit=args.endgame_limit,
                 search_depth=args.search_depth,
                 search_width=args.search_width,
+                risk=args.risk,
             )
         except FileNotFoundError:
             print(f"no checkpoint at {path!r}; skipping neural agent", file=sys.stderr)
@@ -166,6 +180,20 @@ def bench_main(argv: list[str] | None = None) -> int:
             continue
         results.append(run_benchmark(builders[name](), sequences, name=name))
     print(summary(results))
+    if args.rounds > 1 and results:
+        from .eval.match import match_head_to_head, match_stats, match_summary
+
+        print()
+        print(f"match-level stats ({args.rounds} rounds per match):")
+        print(match_summary([match_stats(r, rounds=args.rounds) for r in results]))
+        reference = results[0]
+        for other in results[1:]:
+            h2h = match_head_to_head(other, reference, rounds=args.rounds)
+            print(
+                f"  {other.name} vs {reference.name}: "
+                f"win {h2h['wins']:.3f} loss {h2h['losses']:.3f} tie {h2h['ties']:.3f} | "
+                f"margin {h2h['mean_margin']:+6.2f} (worst {h2h['worst_margin']:+.0f})"
+            )
     return 0
 
 
@@ -177,6 +205,12 @@ def train_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--steps", type=int, default=800, help="gradient steps per iteration")
     parser.add_argument("--hidden", type=int, default=128)
     parser.add_argument("--depth", type=int, default=2)
+    parser.add_argument(
+        "--arch",
+        default="mlp",
+        choices=["mlp", "relational"],
+        help="network architecture (relational = graph prior over cells/lines)",
+    )
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--eval-games", type=int, default=512)
     parser.add_argument(
@@ -188,6 +222,35 @@ def train_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default="checkpoints")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument(
+        "--n-quantiles",
+        type=int,
+        default=1,
+        help="distributional value head: number of score quantiles (1 = scalar)",
+    )
+    parser.add_argument(
+        "--value-loss",
+        default="mse",
+        choices=["mse", "quantile"],
+        help="value-head loss (quantile requires --n-quantiles > 1)",
+    )
+    parser.add_argument(
+        "--risk",
+        type=float,
+        default=0.0,
+        help="risk adjustment used during self-play (0 = mean, >0 = lower tail)",
+    )
+    parser.add_argument(
+        "--risk-start",
+        type=float,
+        default=None,
+        help="if set, anneal risk linearly from this value to --risk over training",
+    )
+    parser.add_argument(
+        "--init-from",
+        default=None,
+        help="warm-start the network from this checkpoint",
+    )
     args = parser.parse_args(argv)
 
     import torch
@@ -201,14 +264,67 @@ def train_main(argv: list[str] | None = None) -> int:
         train_steps_per_iter=args.steps,
         hidden=args.hidden,
         depth=args.depth,
+        arch=args.arch,
         lr=args.lr,
         eval_games=args.eval_games,
         endgame_limit=args.endgame_limit,
         out_dir=args.out,
         seed=args.seed,
+        n_quantiles=args.n_quantiles,
+        value_loss=args.value_loss,
+        risk=args.risk,
+        risk_start=args.risk_start,
     )
-    Trainer(config).run()
+    trainer = Trainer(config)
+    if args.init_from:
+        _warm_start(trainer, args.init_from)
+    trainer.run()
     return 0
+
+
+def _warm_start(trainer, path: str) -> None:
+    """Copy trunk/policy weights (and broadcast a scalar value head to quantiles)."""
+    import torch
+
+    from .az.net import net_from_config
+
+    payload = torch.load(path, map_location="cpu", weights_only=False)
+    saved = payload["config"]
+    if saved.get("arch", "mlp") != trainer.net.arch:
+        print(
+            f"warm-start arch {saved.get('arch', 'mlp')!r} != {trainer.net.arch!r}; "
+            "skipping warm start",
+            file=sys.stderr,
+        )
+        return
+    if (
+        saved.get("hidden") != trainer.config.hidden
+        or saved.get("depth") != trainer.config.depth
+    ):
+        print(
+            f"warm-start architecture {saved.get('hidden')}x{saved.get('depth')} "
+            f"!= {trainer.config.hidden}x{trainer.config.depth}; skipping warm start",
+            file=sys.stderr,
+        )
+        return
+    source = net_from_config(saved)
+    source.load_state_dict(payload["state_dict"])
+    target = trainer.net.state_dict()
+    for key, tensor in source.state_dict().items():
+        if key not in target:
+            continue
+        if target[key].shape == tensor.shape:
+            target[key].copy_(tensor)
+        elif key.startswith("value_head"):
+            # Broadcast a scalar value head into every quantile output.
+            try:
+                target[key].copy_(tensor.expand_as(target[key]))
+            except RuntimeError:  # pragma: no cover - shape mismatch, leave as is
+                pass
+    trainer.net.load_state_dict(target)
+    if payload.get("best_score") is not None:
+        trainer.best_score = float(payload["best_score"])
+    print(f"warm-started from {path} (best_score {payload.get('best_score')})")
 
 
 # ------------------------------------------------------------------ evolve
@@ -302,4 +418,89 @@ def league_main(argv: list[str] | None = None) -> int:
     print(result.pairwise())
     print()
     print(league.elo.table())
+    return 0
+
+
+# -------------------------------------------------------------------- match
+def match_main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Match-level comparison: win rate over N-round matches (who wins, "
+        "not just who averages more)"
+    )
+    parser.add_argument(
+        "--episodes", type=int, default=400, help="total rounds (multiple of --rounds)"
+    )
+    parser.add_argument("--rounds", type=int, default=4, help="rounds per match")
+    parser.add_argument("--seed", type=int, default=424242)
+    parser.add_argument("--agents", default="greedy,neural")
+    parser.add_argument(
+        "--checkpoints", nargs="*", default=[], help="paths to score as separate agents"
+    )
+    parser.add_argument("--risk", type=float, default=0.0)
+    parser.add_argument("--search-depth", type=int, default=1)
+    parser.add_argument("--search-width", type=int, default=4)
+    parser.add_argument("--endgame-limit", type=int, default=0)
+    parser.add_argument(
+        "--checkpoint", default=None, help="single neural checkpoint for the 'neural' agent"
+    )
+    parser.add_argument("--threads", type=int, default=1, help="torch intra-op threads")
+    args = parser.parse_args(argv)
+
+    import torch
+
+    from .baselines import GreedyAgent, RandomAgent
+    from .eval.benchmark import make_sequences, run_benchmark
+    from .eval.match import match_head_to_head, match_stats, match_summary
+
+    torch.set_num_threads(args.threads)
+
+    builders = {
+        "random": lambda: RandomAgent(seed=args.seed),
+        "greedy": lambda: GreedyAgent(),
+    }
+    if args.checkpoint or "neural" in args.agents:
+        from .az.agent import NeuralAgent
+
+        path = args.checkpoint or "checkpoints/best.pt"
+        builders["neural"] = lambda: NeuralAgent.load(
+            path,
+            risk=args.risk,
+            search_depth=args.search_depth,
+            search_width=args.search_width,
+            endgame_limit=args.endgame_limit,
+        )
+    for path in args.checkpoints:
+        from .az.agent import NeuralAgent
+
+        builders[path] = (
+            lambda p=path: NeuralAgent.load(
+                p,
+                name=p,
+                risk=args.risk,
+                search_depth=args.search_depth,
+                search_width=args.search_width,
+                endgame_limit=args.endgame_limit,
+            )
+        )
+
+    sequences = make_sequences(args.episodes, seed=args.seed)
+    results = []
+    for name in args.agents.split(","):
+        name = name.strip()
+        if name not in builders:
+            print(f"unknown agent {name!r}; skipping", file=sys.stderr)
+            continue
+        results.append(run_benchmark(builders[name](), sequences, name=name))
+
+    print(match_summary([match_stats(r, rounds=args.rounds) for r in results]))
+    print()
+    for i in range(len(results)):
+        for j in range(i + 1, len(results)):
+            h2h = match_head_to_head(results[i], results[j], rounds=args.rounds)
+            print(
+                f"{results[i].name} vs {results[j].name}: "
+                f"win {h2h['wins']:.3f} loss {h2h['losses']:.3f} tie {h2h['ties']:.3f} | "
+                f"margin {h2h['mean_margin']:+6.2f} (p10 {h2h['p10_margin']:+.0f}, "
+                f"worst {h2h['worst_margin']:+.0f})"
+            )
     return 0

@@ -34,7 +34,7 @@ import torch
 from torch import nn
 
 from ..numpy_batch import BatchGame
-from .net import NET_OUTPUT_SCALE, PolicyValueNet
+from .net import NET_OUTPUT_SCALE, PolicyValueNet, build_net, net_from_config
 from .selfplay import SelfPlayConfig, play_games, select_actions
 
 __all__ = [
@@ -53,24 +53,9 @@ __all__ = [
 # ---------------------------------------------------------------------------
 def clone_network(net: PolicyValueNet) -> PolicyValueNet:
     """An independent copy of ``net`` (same architecture, same weights)."""
-    clone = PolicyValueNet(
-        input_size=net.input_size,
-        hidden=_infer_hidden(net),
-        depth=_infer_depth(net),
-    )
+    clone = build_net(**net.config_dict())
     clone.load_state_dict(copy.deepcopy(net.state_dict()))
     return clone
-
-
-def _infer_hidden(net: PolicyValueNet) -> int:
-    for module in net.trunk:
-        if isinstance(module, nn.Linear):
-            return module.out_features
-    raise ValueError("cannot infer hidden size")  # pragma: no cover
-
-
-def _infer_depth(net: PolicyValueNet) -> int:
-    return sum(1 for module in net.trunk if isinstance(module, nn.Linear))
 
 
 def crossover(
@@ -185,6 +170,7 @@ class EvolutionConfig:
     eval_seed: int = 12345
     hidden: int = 128
     depth: int = 2
+    arch: str = "mlp"
     lookahead: bool = True
     max_candidates: int = 4
     #: Exact-optimal override when at most this many cells remain (0 = off).
@@ -251,7 +237,7 @@ class EvolutionTrainer:
         return f"{prefix}-{self._counter:03d}"
 
     def _new_individual(self, origin: str = "seed", generation: int = 0) -> Individual:
-        net = PolicyValueNet(hidden=self.config.hidden, depth=self.config.depth)
+        net = build_net(arch=self.config.arch, hidden=self.config.hidden, depth=self.config.depth)
         return Individual(
             net=net,
             name=self._next_name(origin),
@@ -277,13 +263,8 @@ class EvolutionTrainer:
             return
 
         payload = torch.load(path, map_location="cpu", weights_only=False)
-        saved = payload["config"]
         for index in range(self.config.population_size):
-            net = PolicyValueNet(
-                input_size=saved["input_size"],
-                hidden=saved["hidden"],
-                depth=saved["depth"],
-            )
+            net = net_from_config(payload["config"])
             net.load_state_dict(payload["state_dict"])
             if index > 0:
                 mutate(net, self.config.init_std, self.rng)
@@ -494,11 +475,7 @@ class EvolutionTrainer:
         torch.save(
             {
                 "state_dict": individual.net.state_dict(),
-                "config": {
-                    "hidden": self.config.hidden,
-                    "depth": self.config.depth,
-                    "input_size": individual.net.input_size,
-                },
+                "config": individual.net.config_dict(),
                 "best_score": individual.fitness,
                 "name": individual.name,
                 "generation": individual.generation,

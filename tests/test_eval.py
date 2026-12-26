@@ -15,6 +15,13 @@ from takeiteasy.eval.benchmark import (
     summary,
 )
 from takeiteasy.eval.elo import EloTable, expected_score
+from takeiteasy.eval.match import (
+    MatchStats,
+    match_head_to_head,
+    match_stats,
+    match_summary,
+    match_totals,
+)
 from takeiteasy.game import GameState
 from takeiteasy.league import League
 
@@ -88,6 +95,49 @@ def test_summary_contains_points_per_round_column():
     table = summary([result])
     assert "points/round" in table
     assert "| x | 2.00 |" in table
+
+
+def test_match_totals_group_and_sum():
+    totals = match_totals(np.arange(12.0), rounds=4)
+    assert np.array_equal(totals, [0 + 1 + 2 + 3, 4 + 5 + 6 + 7, 8 + 9 + 10 + 11])
+
+
+def test_match_totals_drops_trailing_and_validates_rounds():
+    assert match_totals(np.arange(10.0), rounds=4).size == 2
+    with pytest.raises(ValueError):
+        match_totals(np.arange(8.0), rounds=0)
+    with pytest.raises(ValueError):
+        match_totals(np.array([1.0, 2.0]), rounds=4)
+
+
+def test_match_head_to_head_is_per_match():
+    # a wins the first match, b wins the second.
+    first = BenchmarkResult("a", np.array([10, 10, 10, 10, 20, 20, 20, 20]), 1.0)
+    second = BenchmarkResult("b", np.array([5, 5, 5, 5, 25, 25, 25, 25]), 1.0)
+    stats = match_head_to_head(first, second, rounds=4)
+    assert stats["matches"] == 2
+    assert stats["wins"] == pytest.approx(0.5)
+    assert stats["losses"] == pytest.approx(0.5)
+    assert stats["ties"] == pytest.approx(0.0)
+    assert stats["mean_margin"] == pytest.approx(0.0)
+
+
+def test_match_head_to_head_requires_matching_lengths():
+    with pytest.raises(ValueError):
+        match_head_to_head(
+            BenchmarkResult("a", np.arange(8.0), 1.0),
+            BenchmarkResult("b", np.arange(4.0), 1.0),
+        )
+
+
+def test_match_stats_report_consistency_fields():
+    stats = match_stats(BenchmarkResult("a", np.arange(8.0), 1.0), rounds=4)
+    assert isinstance(stats, MatchStats)
+    assert stats.matches == 2
+    row = stats.as_row()
+    assert {"match_mean", "match_std", "match_p10", "match_worst"} <= set(row)
+    table = match_summary([stats])
+    assert "match mean" in table and "worst" in table
 
 
 def test_expected_score_symmetry():

@@ -3,26 +3,58 @@
 A faithful, test-verified implementation of Peter Burley's _Take It Easy_ (1983),
 plus a self-play training stack that learns to play it well.
 
-**Current status: working end to end.** The trained agent scores **92.8 points per
-round** (95% CI `[91.1, 94.5]`, 1000 rounds) versus **87.9** for a strong greedy
-heuristic and **11.3** for random play. Training took 20 iterations / 400 000
-self-play games in **~17 minutes on a laptop CPU**.
+**Current status: working end to end.** The best agent is the **relational graph
+net** `checkpoints/relational_long/best.pt` (`--arch relational`) played with
+**depth-2 width-14 expectimax**: **~154 points/round** (std ~29, p10 ~120), **winning
+70 % of 4-round matches** against the previous best (`quantile_curriculum`, ~144)
+and **90 %** against the baseline (`evolution_v2`, ~131); greedy scores ~85 and
+random ~11. The flat-MLP line plateaued at ~144; everything below is the
+incremental history of how we got here, including the negative results that
+pointed at the relational prior as the fix.
 
 ```
 pip install -e ".[train,dev]"
 
-# 1. seed a base network (fast: ~17 min)
-python -m takeiteasy train --iterations 20 --games 20000
+# 1. relational graph net: distributional value + risk curriculum, from scratch
+python -m takeiteasy train --iterations 18 --games 6000 --arch relational \
+    --hidden 48 --depth 3 --n-quantiles 5 --value-loss quantile \
+    --risk 0.8 --risk-start 0.2 --out checkpoints/relational
 
-# 2. evolve a population, warm-started from it (recommended)
-python -m takeiteasy evolve --generations 18 --population 6 \
-    --init-from checkpoints/best.pt --out checkpoints/evolution
+# 2. train longer, warm-started (this is the champion; width-14 is the play point)
+python -m takeiteasy train --iterations 30 --games 6000 --lr 5e-4 --arch relational \
+    --hidden 48 --depth 3 --n-quantiles 5 --value-loss quantile \
+    --risk 0.8 --risk-start 0.2 --init-from checkpoints/relational/best.pt \
+    --out checkpoints/relational_long
 
 # 3. measure and play
-python -m takeiteasy bench  --episodes 1000     # points/round for each agent
-python -m takeiteasy play   --hints             # play yourself
-python -m takeiteasy league --episodes 500      # Elo round-robin
-pytest                                          # 150 tests
+python -m takeiteasy match --checkpoint checkpoints/relational_long/best.pt \
+    --search-depth 2 --search-width 14 --rounds 4
+python -m takeiteasy bench --checkpoint checkpoints/relational_long/best.pt \
+    --search-depth 2 --search-width 14
+python -m takeiteasy play  --hints              # play yourself
+pytest                                          # full suite
+```
+
+```
+pip install -e ".[train,dev]"
+
+# 1. distributional value head + expert iteration (seeds the stack)
+python -m takeiteasy train --iterations 12 --games 20000 \
+    --n-quantiles 5 --value-loss quantile \
+    --init-from checkpoints/evolution_v2/best.pt --out checkpoints/quantile
+
+# 2. risk curriculum: learn the mean, then anneal toward the robust lower tail
+python -m takeiteasy train --iterations 16 --games 20000 --lr 3e-4 \
+    --n-quantiles 5 --value-loss quantile --risk 0.8 --risk-start 0.2 \
+    --init-from checkpoints/quantile_risk/best.pt --out checkpoints/quantile_curriculum
+
+# 3. measure and play (points/round and match win-rates)
+python -m takeiteasy match    --checkpoint checkpoints/quantile_curriculum/best.pt \
+    --search-depth 2 --search-width 6 --rounds 4
+python -m takeiteasy bench    --checkpoint checkpoints/quantile_curriculum/best.pt \
+    --search-depth 2 --search-width 6
+python -m takeiteasy play     --hints           # play yourself
+pytest                                          # full suite
 ```
 
 ---
@@ -88,20 +120,20 @@ primary metric here.
 
 ### Package layout
 
-| module                  | purpose                                                              |
-| ----------------------- | -------------------------------------------------------------------- |
-| `board.py`              | 19-cell axial geometry, 15 lines, adjacency, padding tables          |
-| `tiles.py`              | the 27 tiles and index maps                                          |
-| `scoring.py`            | line feasibility masks, scoring, `ScoreTracker` (incremental)        |
-| `game.py`               | `GameState`: draws, action mask, observation encoding (647 floats)   |
-| `env.py`                | Gymnasium environment (`TakeItEasyEnv`), sparse reward = board score |
-| `numpy_batch.py`        | **vectorised batch simulator** — the workhorse for training          |
-| `render.py`             | ASCII board and per-line score breakdown                             |
-| `baselines/`            | `random`, `greedy`, `expectimax`, `mcts`, `exact_tail`               |
-| `az/`                   | `net` (policy/value MLP), `selfplay`, **`search`** (expectimax), `trainer`, `evolution`, `agent` |
-| `eval/`                 | `benchmark` (points/round, CI, head-to-head), `elo`                  |
-| `league.py`             | shared-draw round-robin with Elo                                     |
-| `cli.py`, `__main__.py` | `play` / `bench` / `train` / **`evolve`** / `league` commands        |
+| module                  | purpose                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `board.py`              | 19-cell axial geometry, 15 lines, adjacency, padding tables                                      |
+| `tiles.py`              | the 27 tiles and index maps                                                                      |
+| `scoring.py`            | line feasibility masks, scoring, `ScoreTracker` (incremental)                                    |
+| `game.py`               | `GameState`: draws, action mask, observation encoding (647 floats)                               |
+| `env.py`                | Gymnasium environment (`TakeItEasyEnv`), sparse reward = board score                             |
+| `numpy_batch.py`        | **vectorised batch simulator** — the workhorse for training                                      |
+| `render.py`             | ASCII board and per-line score breakdown                                                         |
+| `baselines/`            | `random`, `greedy`, `expectimax`, `mcts`, `exact_tail`                                           |
+| `az/`                   | `net` (MLP **and** relational graph net, optional **distributional** quantile head), `selfplay`, **`search`** (expectimax), `trainer`, `evolution`, `agent` |
+| `eval/`                 | `benchmark` (points/round, CI, head-to-head), **`match`** (match win rate / consistency), `elo`  |
+| `league.py`             | shared-draw round-robin with Elo                                                                 |
+| `cli.py`, `__main__.py` | `play` / `bench` / `train` / **`evolve`** / `league` / **`match`** commands                      |
 
 ### The learning method
 
@@ -157,32 +189,33 @@ placements left.
 
 ## 4. Measured performance
 
-All numbers on this laptop CPU, 4 threads.
+All numbers on this laptop CPU, 4 threads (per-game play uses 1 thread — tiny
+batches are ~50× slower under torch's default thread pool).
 
-> **Update — search depth is the real lever.** The agent below trains its policy
-> inside a *one-ply* lookahead, and that caps it near **103**. Adding a deeper
-> **policy-guided expectimax** at play time (`takeiteasy.az.search`) lifts the
-> same network to **131** points/round, and does so *without extra training*.
-> The old claim that "50-simulation MCTS scores ~117" could not be reproduced:
-> on 8 fresh rounds it scores **102.5**, i.e. the same ≈103 ceiling. See
-> "§4b Search depth" below.
+This section is the **chronological log** of the stack: each subsection is a
+milestone, and later ones supersede earlier ones. For the numbers that matter
+today jump to **"Winning matches, not just points"** (the current best agent);
+the earlier tables are kept because the *negative* results are as useful as the
+positive ones. The headline history: one-ply lookahead caps near **103**, deep
+policy-guided expectimax lifts it to **131**, a distributional value head to
+**~139**, risk-aware training to **~144**, and finally the **relational prior with
+width-14 search to ~154**.
 
-### Agent strength — 500 **fresh** rounds (seed 424242, never seen in training)
+### Early stack — one-ply and depth-2 (seed 424242, historical)
 
-| agent | points/round | std | p10 | max | s/game |
+| agent                          | points/round | std  | p10 | max | s/game |
 | ------------------------------ | ------------ | ---- | --- | --- | ------ |
 | random                         | ~11          | 15   | 0   | 89  | —      |
 | greedy (1-ply heuristic)       | 86.5         | 40.9 | 33  | 224 | —      |
 | sequential `train`             | 93.2         | 26.7 | 58  | 190 | —      |
 | evolutionary `evolve`          | 100.8–102.8  | 28   | 66  | 207 | —      |
-| **+ depth-2 expectimax (w=4)** | **127.0**    | 27.6 | 91  | 203 | 0.36   |
-| **+ depth-2 expectimax (w=6)** | **130.9**    | 26.6 | 97  | 209 | 0.43   |
+| + depth-2 expectimax (w=4)     | 127.0        | 27.6 | 91  | 203 | 0.36   |
+| + depth-2 expectimax (w=6)     | 130.9        | 26.6 | 97  | 209 | 0.43   |
 | + depth-3 (4 sampled draws)    | ~131         | 26   | 92  | 177 | ~10    |
 
-Depth-2 is *cheaper* per game than the one-ply agent (0.36 s vs 1.31 s) because it
-batches every candidate board into a few forward passes, while the one-ply agent
-runs 19 sequential forward passes through the scalar game loop.
-
+Depth-2 is _cheaper_ per game than the one-ply agent because it batches every
+candidate board into a few forward passes, while the one-ply agent runs 19
+sequential forward passes through the scalar game loop.
 
 ### Evolution progress (warm-started, 18 generations, ~8 min)
 
@@ -196,7 +229,7 @@ The elite set means the reported best never regresses; the population mean rises
 from 89 to 101, i.e. most individuals end up near the champion.
 
 Cold-started evolution (random founders) reached only **72.3** in 15 generations
-and ~180k games — evolution is a strong *refiner*, not a cheap *starter*. Run
+and ~180k games — evolution is a strong _refiner_, not a cheap _starter_. Run
 `train` first, then `evolve`.
 
 ### Sequential training curve (20 iterations × 20 000 games)
@@ -214,15 +247,15 @@ iter 10  eval 80.81        iter 20  eval 96.03   (best checkpoint 96.44)
 Re-measuring the reference agents on identical fresh draws **all of them land at
 the same ≈103 ceiling**, which is the crucial diagnostic:
 
-| method                                       | points/round |
-| -------------------------------------------- | ------------ |
-| net, one-ply lookahead (k=4)                 | 102.8        |
-| net, one-ply over **all 19** cells (k=19)    | 98.3         |
-| 50-simulation MCTS (~4–6 plies)              | 102.5        |
-| exact optimal play (offline, not reachable)  | ≈285 bound   |
+| method                                      | points/round |
+| ------------------------------------------- | ------------ |
+| net, one-ply lookahead (k=4)                | 102.8        |
+| net, one-ply over **all 19** cells (k=19)   | 98.3         |
+| 50-simulation MCTS (~4–6 plies)             | 102.5        |
+| exact optimal play (offline, not reachable) | ≈285 bound   |
 
-The fact that a 4–6-ply MCTS ties a 1-ply net means the *value function* was
-never the bottleneck — the **search depth** was. Ranking all 19 cells *hurts*
+The fact that a 4–6-ply MCTS ties a 1-ply net means the _value function_ was
+never the bottleneck — the **search depth** was. Ranking all 19 cells _hurts_
 (98 vs 103): the value head only orders the near-tied top moves reliably, so the
 policy prior must prune candidates. With that pruning, going one ply deeper
 (`az.search`) adds **+28 points** with no retraining at all.
@@ -241,13 +274,13 @@ tie-bench --checkpoint checkpoints/evolution_v2/best.pt \
           --agents neural --search-depth 2 --search-width 6
 ```
 
-| depth | width | endgame | points/round | std | p10 | s/game |
-| ----- | ----- | ------- | ------------ | --- | --- | ------ |
-| 1     | 4     | –       | 103.4        | 28.2| 67  | 1.31   |
-| 2     | 4     | –       | 127.0        | 27.6| 91  | 0.36   |
-| 2     | 6     | –       | 130.9        | 26.6| 97  | 0.43   |
-| 2     | 6     | ≤3 exact| **134.0**    | 24.3| 108 | 0.5    |
-| 3     | 4     | –       | ~131         | 26  | 92  | ~10    |
+| depth | width | endgame  | points/round | std  | p10 | s/game |
+| ----- | ----- | -------- | ------------ | ---- | --- | ------ |
+| 1     | 4     | –        | 103.4        | 28.2 | 67  | 1.31   |
+| 2     | 4     | –        | 127.0        | 27.6 | 91  | 0.36   |
+| 2     | 6     | –        | 130.9        | 26.6 | 97  | 0.43   |
+| 2     | 6     | ≤3 exact | **134.0**    | 24.3 | 108 | 0.5    |
+| 3     | 4     | –        | ~131         | 26   | 92  | ~10    |
 
 Gains are **sublinear** in depth (102 → 127 → 131), so depth-2 (width 4–6) is the
 sweet spot: nearly all of the benefit at a fraction of the cost. Beyond that,
@@ -255,6 +288,146 @@ the value head's error — not tree depth — becomes binding again. Stacking th
 **exact endgame** on top (solve the last ≤3 moves optimally) nudges it further to
 **134.0** with no measurable slowdown, and lowers the spread (std 26.6 → 24.3,
 p10 97 → 108).
+
+### Winning matches, not just points: distributional value + risk
+
+Points vary from round to round, and a match is several rounds summed, so the
+thing that actually wins is **consistency**, not a greedy mean. The scalar value
+head throws the outcome distribution away; the fix is a **distributional value
+head** that predicts `n` quantiles of the final-score distribution and is trained
+with the pinball (quantile) loss against the realised score
+(`--n-quantiles 5 --value-loss quantile`). It costs one extra output row and, at
+play time, lets the search optimise a **risk-adjusted** value:
+
+```
+V_risk = mean + risk · (mean of the lowest quantiles − mean)     # risk > 0 = conservative
+```
+
+`risk = 0` is exactly the old mean behaviour; `risk > 0` moves toward the lower
+tail (a CVaR-like score), buying consistency. The knob is plumbed through
+`SelfPlayConfig`, `SearchConfig` and `NeuralAgent(risk=...)`.
+
+Warm-starting from `evolution_v2/best.pt` and fine-tuning 12 iterations with the
+quantile loss (`checkpoints/quantile/best.pt`), on **fresh** draws:
+
+| agent                              | rounds mean | std  | p10  | match win vs evo_v2 |
+| ---------------------------------- | ----------- | ---- | ---- | ------------------- |
+| greedy                             | 84.9        | 39.8 | 38   | —                   |
+| `evolution_v2` net (1-ply)         | 103.0       | 27.3 | 69   | —                   |
+| **quantile net (1-ply)**           | **111.2**   | 26.9 | 75   | 62.7 %              |
+
+The **bigger** lever is training with the risk objective in the loop, not only at
+play time: fine-tuning from `quantile/best.pt` with `--risk 0.5` in self-play
+(`checkpoints/quantile_risk/best.pt`) makes the *policy targets* prefer robust
+placements, so the backbone itself becomes more consistent; a **risk curriculum**
+(anneal `risk` 0.2 → 0.8 over 16 iterations via `--risk-start`,
+`checkpoints/quantile_curriculum/best.pt`) adds a little more. Depth-2 width-6,
+**fresh** draws, seed 2024 (200 rounds):
+
+| agent (depth-2 w6)                        | rounds mean / std / p10 | match mean / std | match win vs evo_v2 |
+| ----------------------------------------- | ----------------------- | ---------------- | ------------------- |
+| `evolution_v2` (ref, scalar)              | 131.3 / 25.4 / 97       | 525.1 / 47.0     | —                   |
+| quantile, mean-trained, `r = 0`           | 140.8 / 27.2 / 104      | 563.0 / 53.7     | 70 %                |
+| quantile, risk-trained, `r = 0`           | 143.0 / 25.7 / 107      | 571.8 / 53.4     | 72 %                |
+| **quantile, curriculum, `r = 0`**         | **144.3 / 25.5 / 111**  | **577.3 / 49.9** | **78 %**            |
+| quantile, curriculum, `r = 0.5`           | 143.8 / **24.3** / **114** | 575.3 / **47.5** | **78 %**            |
+
+So the stack is: distributional head **+8** (one-ply 111 vs 103), risk-aware
+**training** another **+5**, and the curriculum a further **+1–2** with a better
+worst case; the champion now wins **~4 of every 5 matches** against the previous
+best. A second seed (777) gives the same ordering (ref 132.6, mean-trained 138.1,
+risk-trained 142.7).
+
+Notably the risk-trained net then makes the **exact endgame redundant** (adding
+`--endgame-limit 3` changes the mean by +0.1 and is a statistical tie) — training
+for consistency improved the tail, which is exactly what the exact solver was
+compensating for.
+
+**Risk propagation through the tree** (`search.py`, on by default when the net is
+distributional and `risk ≠ 0`): the scalar search collapses every leaf to one
+number, so the chance-node averaging washes the tail out; the distributional path
+carries the leaf *quantile vectors* up the tree and applies the risk blend where
+decisions are made. It measurably helps the *mean-trained* net (worst-match
+p10-margin −66 → −31); once the net is risk-trained, playing at `r = 0` is better
+still.
+
+**Search is saturated at depth-2 width-6.** Sweeping on the champion: width
+`6 > 10 > 14` — wider search *hurts*, because the policy prior (not the clock) is
+the pruning bottleneck — and depth-3 with 4 sampled draws adds only +1.9 mean at
+**~23× the cost** for a 50/50 match against depth-2. The remaining headroom is the
+**policy prior**, not depth or width.
+
+**But distilling the search into the prior also fails (negative result).**
+`scripts/policy_improvement.py` labels self-play states with the soft policy of a
+*wider/deeper* search (`batched_root_values`, vectorised) and fine-tunes **only the
+policy head** — the exact AlphaZero move, minus the depth increase. On the
+champion, depth-2 width-6 play gets **worse** (146.1 → 141.9) and width-10 barely
+budges (139.1 → 140.8, still below width-6). This mirrors the older one-ply
+distillation failure (101.5 → 101.1): forcing the prior to imitate the search's
+own choices narrows it, so the search loses candidates it used to keep. The prior
+is the bottleneck, but imitation is not the fix. (Reported with `tie-match` /
+`scripts/bench_risk.py`; match = 4 rounds summed.)
+
+### Relational prior: fixing the bottleneck by changing the prior, not fitting it
+
+The flat MLP sees 647 numbers and has to *rediscover* the board's wiring from
+scratch. The alternative (`RelationalPolicyValueNet`, `--arch relational`) reshapes
+the observation into its structure and runs a small **bipartite graph network**:
+the 19 cells and 15 lines exchange mean-aggregated messages for a few rounds, so
+each cell ends up summarizing what placing there would do to its three lines. The
+value head pools the cell/line/global embeddings; the prior scores each cell.
+
+Trained **from scratch under the identical budget** (18 iterations × 6 000 games =
+108 k games, distributional + risk curriculum) against a matched MLP:
+
+| net (same 108 k-game budget)         | params | one-ply | w6 | w10 | w12 | w14 |
+| ------------------------------------ | ------ | ------- | -- | --- | --- | --- |
+| matched MLP                          | 136 k  | 88.4    | 118.1 | — | — | — |
+| **relational**                       | **11 k** | **109.2** | 125.9 | 139.0 | 146.7 | **149.0** |
+| champion (heavily trained MLP, ref)  | 136 k  | 115.4   | 146.2 | 140.6 | — | — |
+
+Two things stand out:
+
+* **It learns far faster per game** — +21 one-ply at a twelfth of the parameters.
+* **Wider search *helps* it** (`w6 < w8 < w12 < w14`; w14 beats w8 67 % of matches),
+  the exact opposite of the MLP prior (`w6 > w10 > w14`). This is direct evidence
+  that the bottleneck really was prior *coverage*: a structure-aware prior ranks
+  the lower-priority cells well enough that expanding more of them stops hurting.
+
+**Train it longer and the relational net becomes the strongest agent.** Continuing
+the same net, warm-started, for 30 more iterations (`checkpoints/relational_long`,
+one-ply **128.2** vs the champion MLP's 115.4) and sweeping the play width on a
+fresh seed:
+
+| width (depth-2) | w6 | w10 | w14 | w18 | w22 |
+| --------------- | -- | --- | --- | --- | --- |
+| mean            | 148.6 | 148.7 | **156.0** | 155.3 | 155.3 |
+
+Width 14 is the peak (w18+ stops changing — it has reached all cells). Head-to-head
+on a shared set (80 fresh rounds, seed 2024):
+
+| agent                              | mean | std | p10 | match win vs prev champion |
+| ---------------------------------- | ---- | --- | --- | -------------------------- |
+| `quantile_curriculum` (prev best)  | 146.1 | 23.7 | 116 | — |
+| `evolution_v2` (baseline)          | 131.6 | 25.6 | 91 | — |
+| **`relational_long`, width-14**    | **153.8** | 29.4 | **120** | **70 %** (90 % vs baseline) |
+
+Caveats: still higher variance (std ~29, under-smooth) — a target for
+weight-averaging or more rounds — the wide search is slow (~5–8 s/game
+single-threaded), and `risk` has not helped yet (its quantiles are noisy). But the
+relational prior is now the clear best, and it *wants* width where the MLP did not.
+
+### Quantile calibration (and why refitting the value head *hurts*)
+
+`scripts/quantile_calibration.py` pairs every visited state with its realised
+score and shows the value head is *under-fit*: bias ≈ −20, RMSE ≈ 34 (worse than
+the constant predictor). The tempting fix — refit the head on its own data to
+convergence (bias → 0, RMSE → 23) — makes play **worse** (one-ply 111 → 101), the
+same self-reference trap as value bootstrapping below. The value head is useful
+only as a **within-decision comparator**, trained inside the lookahead loop; its
+*absolute* calibration is irrelevant and even harmful to chase. This is why the
+gains come from the training objective and the search, not from fitting the value
+head harder.
 
 ### The ceiling is ~250, so the target is reachable
 
@@ -265,7 +438,7 @@ So a target of ~170 sits at ~68% of the physical ceiling: demanding but not
 impossible, and squarely in the gap between the depth-2 agent (131) and the
 offline optimum (250).
 
-### Value bootstrapping does *not* compound (negative result)
+### Value bootstrapping does _not_ compound (negative result)
 
 It is tempting to make the value head predict the depth-2 search's root values
 (`root_value_target`) and then play 1-ply. Measured: the value head's RMSE on
@@ -278,7 +451,7 @@ net.
 
 ### Why `evolve` plateaus at ~103
 
-Evolution searches over *weights* for a network used inside a **fixed one-ply
+Evolution searches over _weights_ for a network used inside a **fixed one-ply
 lookahead**, so its objective's optimum is the one-ply search optimum (≈103). It
 cannot change the search rule, only the policy inside it. Two secondary reasons
 it crawls: the per-generation gain (~0.3 pts) is below the fitness noise
@@ -287,7 +460,6 @@ scale explores a small ball. Evolution is a strong **refiner** (86→103) but it
 was refining the wrong object. Deeper search + distillation is the path past it.
 Attempts to distil the depth-2 policy back into a 1-ply net produced **no gain**
 (101.5→101.1): the depth-2 edge lives in the search, not in the policy alone.
-
 
 ### Throughput
 
@@ -354,7 +526,7 @@ Measured effect on 1000 fresh rounds: `--endgame-limit 2` gives **+1.3 pts**
 (102.0→103.3), `--endgame-limit 3` gives **+3.8 pts** (→105.9) but ~7× slower.
 The endgame is where the value head's error concentrates (~11 pts of bias, 17 pts
 RMSE at ≤3 empties, 33% of decisions sub-optimal), so exact tail play is a cheap,
-provable improvement — superseded for *strength* by depth-2 search, but useful
+provable improvement — superseded for _strength_ by depth-2 search, but useful
 when a guaranteed-optimal finish is wanted.
 
 ## 5. Saving and loading weights
@@ -365,18 +537,21 @@ the architecture**, so loading never needs the training config:
 ```python
 {
   "state_dict": ...,
-  "config": {"hidden": 128, "depth": 2, "input_size": 647},
+  "config": {"hidden": 128, "depth": 2, "input_size": 647, "n_quantiles": 5},
   "best_score": 96.4425,
 }
 ```
 
+`n_quantiles` is omitted for scalar checkpoints (defaults to 1), so older
+checkpoints still load unchanged.
+
 Both trainers write the same format to `--out`:
 
-| file | written by | contents |
-| --- | --- | --- |
-| `best.pt` | `train` and `evolve` | best network so far (evolution also stores `name`, `generation`) |
-| `history.json` | `train` | per-iteration losses, eval mean/std/percentiles, games/min, timings |
-| `history.json` | `evolve` | per-generation best/mean/worst fitness, spread, and every individual's lineage (`origin`, `parents`) |
+| file           | written by           | contents                                                                                             |
+| -------------- | -------------------- | ---------------------------------------------------------------------------------------------------- |
+| `best.pt`      | `train` and `evolve` | best network so far (evolution also stores `name`, `generation`)                                     |
+| `history.json` | `train`              | per-iteration losses, eval mean/std/percentiles, games/min, timings                                  |
+| `history.json` | `evolve`             | per-generation best/mean/worst fitness, spread, and every individual's lineage (`origin`, `parents`) |
 
 `best.pt` is overwritten **only** when the fixed-sequence fitness improves, so a
 worse model can never replace a better one. Evolution additionally records which
@@ -385,8 +560,10 @@ individual won and who its parents were, so a lineage can be traced from
 
 ```python
 from takeiteasy.az.agent import NeuralAgent
-agent = NeuralAgent.load("checkpoints/evolution/best.pt")            # lookahead on
-agent = NeuralAgent.load("checkpoints/best.pt", lookahead=False)    # policy only
+agent = NeuralAgent.load("checkpoints/evolution_v2/best.pt")             # lookahead on
+agent = NeuralAgent.load("checkpoints/best.pt", lookahead=False)        # policy only
+agent = NeuralAgent.load("checkpoints/quantile_curriculum/best.pt",     # champion
+                         search_depth=2, search_width=6, risk=0.0)
 ```
 
 Evaluation always uses a **fixed** sequence set (`eval_seed`), so improvements
@@ -395,7 +572,7 @@ are not confounded by lucky draws.
 ## 6. Verification
 
 ```
-pytest          # 150 tests, ~4 min
+pytest          # full suite (a few minutes)
 ruff check src tests scripts
 ```
 
@@ -415,44 +592,45 @@ Coverage that matters most:
 
 ## 7. Known limitations
 
-- **No proven optimum, but the ceiling is measured.** A full-game exact solve is
-  intractable, but the *offline* optimum (perfect foresight of each 19-tile set)
-  is solvable by CP-SAT: it averages **250** (min 235, max 273). Lower bound =
-  the depth-2 + exact-endgame agent's **134.0**.
-- **The strongest player is the depth-2 search + exact endgame**, at **134.0**
-  (std 24.3, p10 108). A 50-simulation MCTS ties the one-ply net (~102.5), so
-  search *method* was never the edge — search *depth* was.
+- **No proven optimum.** A full-game exact solve is intractable; the _offline_
+  clairvoyant optimum (perfect foresight of each 19-tile set) averages **250**
+  (min 235, max 273). The current lower bound is the relational champion's **~154**
+  at depth-2 width-14.
+- **The value head is a comparator, not a calibrated predictor** (see "Quantile
+  calibration"). Refitting it to predict outcomes accurately — or bootstrapping it
+  to a net-leaved search (RMSE 7.25 → 5.81 but play 127.5 → **122.1**) — *lowers*
+  strength. Gains come from the training objective and the search, not from
+  fitting the head harder.
 - **Standard rules only.** Adjacency placement, sun/moon variants, Sunray
   scoring and the Daffodil/Nexus boards are not implemented.
-- **Single round.** The official 4-round match is not modelled (it is just
-  averaging four independent rounds, so it adds no information).
-- **Value bootstrapping to a net-leaved search does not compound.** Fitting the
-  value head to depth-2's own root values improved label RMSE (7.25 → 5.81) but
-  *lowered* play (127.5 → 122.1), because those values inherit the net's bias.
-  Only ground-truth (exact) labels should be distilled.
+- **CPU only, single-agent.** Training and play are single-process; the game has
+  no interaction, so "match play" is a paired comparison of scores on the same
+  draw stream (`tie-match` / `eval/match.py`), not a search over opponents.
 
 ## 8. Next steps, in priority order
 
-> Updated after measuring that the whole learned stack is capped at the one-ply
-> search optimum (~103), and that a deeper *policy-guided* expectimax lifts the
-> same net to **131**. The bottleneck is search depth + value accuracy, not
-> evolution.
+> The MLP line is **saturated** (width-6 only, prior unfixable by imitation) and
+> has been **superseded by the relational prior + width-14 search** (~154). The
+> relational net now leads, so its remaining weaknesses are the levers.
 
-1. **Widen/shape the depth-2 search** — it already gives **+28 pts** and is the
-   cheapest lever. Width 6 > width 4 > width 8 (prior pruning matters), and
-   depth 3 adds little (131 vs 130) at 20× the cost, so tune around depth 2.
-   Stacking the **exact endgame** (≤3 cells) adds a further ~1 pt to **134.0**.
-2. **Distil ground-truth (exact) labels, not search labels** — bootstrapping the
-   value head to a net-leaved search *hurt* (127.5 → 122.1). The right target is
-   `optimal_value`/`clairvoyant_value` across depths 4–7, then re-deepen search.
-   This is the only self-consistent way to make deeper search pay off.
-3. **Improve the raw policy (longer evolution)** — optional: raise
-   `--eval-games` so the +0.3-pt/generation signal clears the ~1.7-pt fitness
-   noise, but this refines within the one-ply ceiling and will not reach 170.
-4. **Precompute the upper bound on the eval set** — `measure_optimal_ceiling.py`
-   already gives ~250; extend it to the exact 1000-round eval sequences to report
-   the precise gap.
-5. **Variants** — adjacency and Sunray scoring would make the game interactive
+1. **Settle the relational net's variance.** It is under-smooth (std ~29 vs the
+   MLP's ~24). Try more message-passing rounds, EMA / weight averaging, a longer
+   schedule, or dropout; a smoother prior should both raise the mean and lower the
+   tail.
+2. **Make `risk` pay off on it.** The quantiles are noisy before convergence, so
+   the risk knob currently hurts. Tail-weighted quantile levels
+   (`0.05, 0.15, 0.3, 0.5, 0.7`) and/or training longer should make the lower-tail
+   signal usable — the natural route to better *consistency* on top of the mean.
+3. **Match-aware self-play / selection.** Choose checkpoints and the play-time
+   width by **match win-rate** (`eval/match.py`) rather than one-ply mean, and use
+   `scripts/bench_width.py` to keep the width curve honest as the net improves.
+4. **Push the architecture further.** A little more capacity, attention instead of
+   fixed mean-aggregation (learn *which* lines matter), or cell/line edge features
+   — the graph is clearly the right prior, so it is worth richer message functions.
+5. **Harden the evidence.** A multi-seed regression over a checkpoint league
+   (greedy / `evolution_v2` / MLP champion / relational) so wins are measured
+   across opponents, not one seed.
+6. **Variants** — adjacency and Sunray scoring would make the game interactive
    and are the natural extension (`tiles.SUN_MOON` is intentionally left unset
    rather than guessed).
 
@@ -468,7 +646,11 @@ Development helpers in `scripts/`: `measure_throughput.py` (engine speed),
 `measure_ceiling.py` (MCTS vs depth), `bench_search.py` (depth/width sweep),
 `measure_optimal_ceiling.py` (CP-SAT offline optimum), `verify_search.py`
 (depth/endgame scores), `bootstrap_value.py` (value bootstrapping experiment),
-`distill_search.py` / `distill_exact.py` (distillation experiments).
+`distill_search.py` / `distill_exact.py` (distillation experiments),
+`quantile_calibration.py` (value-head reliability),
+`policy_improvement.py` (search-target policy distillation),
+`bench_risk.py` (risk / match-consistency sweep over checkpoints), and
+`bench_width.py` (search-width curve for a checkpoint).
 
 ## License
 
