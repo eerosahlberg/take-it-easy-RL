@@ -135,6 +135,20 @@ def _expand_depth1(net, board, bag_bits, hand, empties, width, risk=0.0):
     return cand, values
 
 
+def _root_draws(bag_bits: np.ndarray, config) -> np.ndarray:
+    """Draws to expand at the root chance node.
+
+    The root is averaged over the *whole* remaining bag (exact) unless
+    ``chance_samples > 0``, in which case it is capped to that many uniformly
+    sampled draws.  Sampling the root is what makes depth >= 3 affordable: the
+    exact root multiplies every deeper subtree by the bag size.
+    """
+    draws = np.flatnonzero(bag_bits)
+    if 0 < config.chance_samples < draws.size:
+        draws = config.rng.choice(draws, size=config.chance_samples, replace=False)
+    return draws
+
+
 def _leaf_max(net, boards, bags, hands, risk=0.0) -> np.ndarray:
     """Per-node max over cells of the value-net estimate for the placed child.
 
@@ -398,7 +412,7 @@ def _expectimax_quantiles_values(net, board, bag_bits, hand, config, out) -> np.
     cand1 = _top_cells(logits, board, min(width, empties))
     b1 = np.repeat(board[None, :], cand1.size, axis=0)
     b1[np.arange(cand1.size), cand1] = hand
-    draws = np.flatnonzero(bag_bits)
+    draws = _root_draws(bag_bits, config)
     if draws.size == 0:
         q = _net_quantiles(net, b1, bag_bits, hand, empties - 1)
         out[cand1] = _risk_reduce(q, config.risk)
@@ -458,7 +472,7 @@ def expectimax_values(
     cand1, _ = _expand_depth1(net, board, bag_bits, hand, empties, width, config.risk)
     b1 = np.repeat(board[None, :], cand1.size, axis=0)
     b1[np.arange(cand1.size), cand1] = hand
-    draws = np.flatnonzero(bag_bits)
+    draws = _root_draws(bag_bits, config)
     if draws.size == 0:
         _, leaf = _expand_depth1(net, board, bag_bits, hand, empties, width, config.risk)
         out[cand1] = leaf

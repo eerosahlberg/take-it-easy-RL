@@ -421,8 +421,11 @@ on a shared set (80 fresh rounds, seed 2024):
 Caveats: still higher variance (std ~29) and the wide search is slow (~5–8 s/game
 single-threaded). What does **not** help, now measured: play-time `risk` (its
 lower-tail tightening is *exactly* offset by a lower mean, so it loses paired
-matches — see §7), deeper search (depth-3 ~90 s/game for no gain), and more
-capacity (training loss is flat). One free win remains: the **exact endgame**
+matches — see §7), deeper search (depth-3 ~90 s/game, and even at matched width
+depth-3 does not beat depth-2), more capacity (training loss is flat), and learned
+**attention** over lines (`--arch relational_attn`) — it trains *slower* than the
+fixed mean aggregation (one-ply 70.1 vs 81.9 at iteration 6, same budget), so the
+network is not the binding constraint. One free win remains: the **exact endgame**
 (`--endgame-limit 3`) adds **+1 pt** and lifts p10 120 → 126 at no measurable
 slowdown. The relational prior is still the clear best, and it *wants* width where
 the MLP did not.
@@ -615,10 +618,12 @@ Coverage that matters most:
   strength. Gains come from the training objective and the search, not from
   fitting the head harder.
 - **The search, not the net, is near-saturated.** Depth-2 width-14 beats one-ply by
-  ~30 pts; width stops helping past 14 (w18/w22 are ties) and depth-3 costs ~90
-  s/game for no measurable gain. The backbone is **not** capacity-limited: training
-  value/policy loss is flat (~0.025 / ~1.2) across 30 iterations while play keeps
-  rising, so extra parameters would just fit the same data (see §8).
+  ~30 pts; width stops helping past 14 (w18/w22 are ties) and depth-3 does not beat
+  depth-2 even at matched width (143.6 vs 142.4 at w4, and far below w14) — for ~8×
+  the cost. The backbone is **not** the limit either: training value/policy loss is
+  flat (~0.025 / ~1.2) across 30 iterations while play keeps rising, a larger
+  **attention** unit trains *slower* than fixed mean aggregation at equal budget,
+  so extra parameters or richer message passing just fit the same data (see §8).
 - **Consistency does not win paired matches.** Because every player faces the
   *same* draw stream, per-round variance largely cancels in the paired difference
   and the **mean decides**; risk-adjusting at play time tightens the tail (std
@@ -634,25 +639,28 @@ Coverage that matters most:
 
 > The relational prior + depth-2 width-14 + exact endgame is the champion (~155),
 > and it now beats the old MLP champion ~70 % of matches. The cheap knobs are
-> **exhausted** — the next real gains need one of the levers below. Explicitly
-> ruled out this round: deeper search (impractical), more capacity (loss is flat),
-> and play-time risk (loses paired matches).
+> **exhausted**. Explicitly ruled out this round: deeper search (impractical *and*
+> no gain even when made cheap), more capacity (loss is flat), richer message
+> passing (attention trains slower), and play-time risk (loses paired matches).
+> The binding constraint is the **value head's ranking**, and every attempt to
+> improve it by fitting harder (refit, bootstrap, distil) has backfired — so the
+> remaining work is about *targets and data*, not size.
 
-1. **Make the search cheap enough that depth can pay — or accept it can't.** Depth-3
-   currently costs ~90 s/game, dominated by the exact **root** chance over the whole
-   bag plus Python-side tree assembly. Sampling the root like the interior nodes and
-   vectorising the node build would cut this ~5–10×; only then is "does depth-3 beat
-   depth-2?" a cheap question. If it stays slow, depth is a closed avenue and the
-   remaining headroom is in the prior/value.
+1. **Improve the value/policy *targets*, not the net.** The value head fits its
+   data as well as it can (flat loss) and the net can't be out-expressed (attention
+   slower, capacity flat); what limits play is the quality of the self-play targets
+   and the leaf estimates. Worth trying: **depth-2 self-play at a cheap width** to
+   generate targets the deployment search agrees with (carefully — policy
+   distillation and value bootstrapping both regressed, so gate on paired matches),
+   and **tail-weighted quantile levels** (`0.05, 0.15, 0.3, 0.5, 0.7`).
 2. **Match-aware selection, as the tuning signal.** We added `eval/match.py` but
    still pick widths/checkpoints by one-ply mean. Selecting by **paired match
    win-rate** is the objective and is free to adopt (the width and endgame choices
-   above were validated this way).
-3. **Richer message passing (architecture).** The graph is clearly the right prior
-   and only ~21 k params; **attention** over lines (learn *which* lines matter)
-   instead of fixed mean-aggregation, or cell/line edge features, is the untested
-   architectural lever — worth a from-scratch run now that capacity-vs-objective is
-   disentangled.
+   above were already validated this way).
+3. **Cheaper, better search (engineering).** Vectorising the node assembly and a
+   sampled root cut depth-3 ~8× (92 → 12 s/game) — extending that (a batched leaf
+   value, no Python tree walk) would let us revisit depth cheaply and speed up every
+   sweep, even if depth itself stays flat.
 4. **Harden the evidence.** A multi-seed regression over a checkpoint league
    (greedy / `evolution_v2` / MLP champion / relational) so wins are measured
    across seeds and opponents, not one seed.

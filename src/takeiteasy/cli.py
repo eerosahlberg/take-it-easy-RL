@@ -215,7 +215,7 @@ def train_main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--arch",
         default="mlp",
-        choices=["mlp", "relational"],
+        choices=["mlp", "relational", "relational_attn"],
         help="network architecture (relational = graph prior over cells/lines)",
     )
     parser.add_argument("--lr", type=float, default=1e-3)

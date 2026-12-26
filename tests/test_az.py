@@ -55,10 +55,28 @@ def test_relational_net_shapes_and_risk():
     assert not any("_l2c" in key for key in net.state_dict())
 
 
+def test_relational_attention_net_shapes_and_roundtrip():
+    from takeiteasy.az.net import build_net, net_from_config
+
+    net = build_net(arch="relational_attn", hidden=16, depth=2, n_quantiles=3)
+    assert net.arch == "relational_attn"
+    obs = torch.zeros(4, net.input_size)
+    logits, value = net(obs)
+    assert logits.shape == (4, 19)
+    assert value.shape == (4,)
+    # Attention weights live in state_dict; the incidence mask stays out of it.
+    assert any("msg_" in key for key in net.state_dict())
+    assert not any("_mask" in key for key in net.state_dict())
+    rebuilt = net_from_config(net.config_dict())
+    assert type(rebuilt) is type(net)
+    assert rebuilt.arch == "relational_attn"
+    rebuilt.load_state_dict(net.state_dict())  # shapes match exactly
+
+
 def test_build_net_and_config_roundtrip():
     from takeiteasy.az.net import build_net, net_from_config
 
-    for arch in ("mlp", "relational"):
+    for arch in ("mlp", "relational", "relational_attn"):
         net = build_net(arch=arch, hidden=16, depth=2, n_quantiles=3)
         rebuilt = net_from_config(net.config_dict())
         assert type(rebuilt) is type(net)

@@ -33,7 +33,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from ..board import CELL_LINES, LINE_CELLS, N_CELLS, N_LINES
+from ..board import CELL_LINES, LINE_CELL_MATRIX, LINE_CELLS, N_CELLS, N_LINES
 from ..game import GameState
 from ..tiles import N_TILES
 
@@ -204,6 +204,7 @@ class RelationalPolicyValueNet(nn.Module):
         depth: int = 2,
         policy_hidden: int = 48,
         n_quantiles: int = 1,
+        attn: bool = False,
     ):
         super().__init__()
         self.input_size = int(input_size or GameState.observation_size())
@@ -211,6 +212,8 @@ class RelationalPolicyValueNet(nn.Module):
         self._depth = int(depth)  # message-passing rounds
         self._policy_hidden = int(policy_hidden)
         self.n_quantiles = max(1, int(n_quantiles))
+        self._attn = bool(attn)
+        self.arch = "relational_attn" if self._attn else "relational"
         d = self._hidden
 
         self.cell_in = nn.Linear(_CELL_IN, d)
@@ -226,6 +229,19 @@ class RelationalPolicyValueNet(nn.Module):
         self.line_ln = nn.LayerNorm(d)
         self.cell_ln = nn.LayerNorm(d)
 
+        # Attention variant: instead of a *fixed* mean over a node's neighbours,
+        # learn *which* lines (cells) matter via scaled dot-product attention over
+        # the incidence structure.  Off by default so existing checkpoints load
+        # unchanged; selected with ``arch="relational_attn"``.
+        if self._attn:
+            self.msg_cell_q = nn.Linear(d, d)
+            self.msg_cell_k = nn.Linear(d, d)
+            self.msg_cell_v = nn.Linear(d, d)
+            self.msg_line_q = nn.Linear(d, d)
+            self.msg_line_k = nn.Linear(d, d)
+            self.msg_line_v = nn.Linear(d, d)
+            self._attn_scale = float(d) ** 0.5
+
         self.policy_head = nn.Sequential(nn.Linear(d, d), nn.GELU(), nn.Linear(d, 1))
         self.value_head = nn.Sequential(
             nn.Linear(d, self._policy_hidden),
@@ -240,6 +256,15 @@ class RelationalPolicyValueNet(nn.Module):
         )
         self.register_buffer(
             "_c2l", torch.from_numpy(_cell_to_line_matrix()), persistent=False
+        )
+        # Incidence masks for attention: ``_cl_mask[l, c]`` = cell c on line l.
+        self.register_buffer(
+            "_cl_mask", torch.from_numpy(LINE_CELL_MATRIX.astype(bool))[None],
+            persistent=False,
+        )
+        self.register_buffer(
+            "_lc_mask", torch.from_numpy(LINE_CELL_MATRIX.T.astype(bool))[None],
+            persistent=False,
         )
         line_lengths = torch.tensor(
             [len(cells) - 3 for cells in LINE_CELLS], dtype=torch.long
@@ -281,15 +306,33 @@ class RelationalPolicyValueNet(nn.Module):
         line_emb = self.line_ln(self.line_in(line_feat) + self.line_pos + glob_emb[:, None, :])
 
         for _ in range(self._depth):
-            line_ctx = self._c2l @ cell_emb  # (B, 15, d): mean of each line's cells
-            line_emb = self.line_ln(line_emb + self.line_mlp(line_ctx))
-            cell_ctx = self._l2c @ line_emb  # (B, 19, d): mean of each cell's lines
-            cell_emb = self.cell_ln(cell_emb + self.cell_mlp(cell_ctx))
+            line_emb = self.line_ln(line_emb + self.line_mlp(self._line_agg(line_emb, cell_emb)))
+            cell_emb = self.cell_ln(cell_emb + self.cell_mlp(self._cell_agg(cell_emb, line_emb)))
 
         logits = self.policy_head(cell_emb).squeeze(-1)
         pooled = cell_emb.mean(dim=1) + line_emb.mean(dim=1) + glob_emb
         quantiles = torch.tanh(self.value_head(pooled)) * NET_OUTPUT_SCALE
         return logits, quantiles
+
+    def _line_agg(self, line_emb: torch.Tensor, cell_emb: torch.Tensor) -> torch.Tensor:
+        """Context for each line: fixed mean over its cells, or learned attention."""
+        if not self._attn:
+            return self._c2l @ cell_emb
+        q = self.msg_line_q(line_emb)
+        k = self.msg_cell_k(cell_emb)
+        scores = (q @ k.transpose(-1, -2)) / self._attn_scale
+        scores = scores.masked_fill(~self._cl_mask, float("-inf"))
+        return torch.softmax(scores, dim=-1) @ self.msg_cell_v(cell_emb)
+
+    def _cell_agg(self, cell_emb: torch.Tensor, line_emb: torch.Tensor) -> torch.Tensor:
+        """Context for each cell: fixed mean over its lines, or learned attention."""
+        if not self._attn:
+            return self._l2c @ line_emb
+        q = self.msg_cell_q(cell_emb)
+        k = self.msg_line_k(line_emb)
+        scores = (q @ k.transpose(-1, -2)) / self._attn_scale
+        scores = scores.masked_fill(~self._lc_mask, float("-inf"))
+        return torch.softmax(scores, dim=-1) @ self.msg_line_v(line_emb)
 
     # ---- identical public surface to PolicyValueNet ----
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -325,7 +368,8 @@ class RelationalPolicyValueNet(nn.Module):
 
     def config_dict(self) -> dict:
         return {
-            "arch": "relational",
+            "arch": "relational_attn" if self._attn else "relational",
+            "attn": self._attn,
             "input_size": self.input_size,
             "hidden": self._hidden,
             "depth": self._depth,
@@ -344,11 +388,16 @@ def build_net(
     depth: int = 2,
     policy_hidden: int = 128,
     n_quantiles: int = 1,
+    attn: bool = False,
 ) -> nn.Module:
     """Construct a network from an architecture name (used by all loaders)."""
-    if arch == "relational":
+    if arch in ("relational", "relational_attn"):
         return RelationalPolicyValueNet(
-            input_size=input_size, hidden=hidden, depth=depth, n_quantiles=n_quantiles
+            input_size=input_size,
+            hidden=hidden,
+            depth=depth,
+            n_quantiles=n_quantiles,
+            attn=(arch == "relational_attn") or attn,
         )
     return PolicyValueNet(
         input_size=input_size,
@@ -368,4 +417,5 @@ def net_from_config(config: dict) -> nn.Module:
         depth=config.get("depth", 2),
         policy_hidden=config.get("policy_hidden", 128),
         n_quantiles=config.get("n_quantiles", 1),
+        attn=config.get("attn", False),
     )
