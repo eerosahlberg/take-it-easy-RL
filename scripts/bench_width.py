@@ -25,6 +25,12 @@ def main() -> None:
     parser.add_argument("--widths", default="6,8,10,12,14")
     parser.add_argument("--depth", type=int, default=2)
     parser.add_argument("--risk", type=float, default=0.0)
+    parser.add_argument(
+        "--chance-samples",
+        type=int,
+        default=0,
+        help="draws sampled per chance node beyond the root (0 = exact; needed for depth>=3)",
+    )
     parser.add_argument("--endgame-limit", type=int, default=0)
     parser.add_argument("--episodes", type=int, default=60)
     parser.add_argument("--seed", type=int, default=2024)
@@ -52,6 +58,7 @@ def main() -> None:
             name=f"w{width}",
             search_depth=args.depth,
             search_width=width,
+            search_chance_samples=args.chance_samples,
             risk=args.risk,
             endgame_limit=args.endgame_limit,
         )

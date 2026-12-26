@@ -130,6 +130,12 @@ def bench_main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--search-width", type=int, default=4)
     parser.add_argument(
+        "--search-chance-samples",
+        type=int,
+        default=0,
+        help="draws sampled per chance node beyond the root (0 = exact; needed for depth>=3)",
+    )
+    parser.add_argument(
         "--risk",
         type=float,
         default=0.0,
@@ -160,6 +166,7 @@ def bench_main(argv: list[str] | None = None) -> int:
                 endgame_limit=args.endgame_limit,
                 search_depth=args.search_depth,
                 search_width=args.search_width,
+                search_chance_samples=args.search_chance_samples,
                 risk=args.risk,
             )
         except FileNotFoundError:
@@ -439,6 +446,7 @@ def match_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--risk", type=float, default=0.0)
     parser.add_argument("--search-depth", type=int, default=1)
     parser.add_argument("--search-width", type=int, default=4)
+    parser.add_argument("--search-chance-samples", type=int, default=0)
     parser.add_argument("--endgame-limit", type=int, default=0)
     parser.add_argument(
         "--checkpoint", default=None, help="single neural checkpoint for the 'neural' agent"
@@ -467,6 +475,7 @@ def match_main(argv: list[str] | None = None) -> int:
             risk=args.risk,
             search_depth=args.search_depth,
             search_width=args.search_width,
+            search_chance_samples=args.search_chance_samples,
             endgame_limit=args.endgame_limit,
         )
     for path in args.checkpoints:
@@ -479,6 +488,7 @@ def match_main(argv: list[str] | None = None) -> int:
                 risk=args.risk,
                 search_depth=args.search_depth,
                 search_width=args.search_width,
+                search_chance_samples=args.search_chance_samples,
                 endgame_limit=args.endgame_limit,
             )
         )

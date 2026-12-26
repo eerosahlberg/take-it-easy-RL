@@ -62,6 +62,7 @@ class NeuralAgent:
         endgame_limit: int = 0,
         search_depth: int = 1,
         search_width: int = 4,
+        search_chance_samples: int = 0,
         risk: float = 0.0,
     ):
         self.net = net if net is not None else PolicyValueNet(hidden=128, depth=2)
@@ -77,7 +78,8 @@ class NeuralAgent:
         )
         #: Multi-ply expectimax search at play time (1 = the one-ply lookahead).
         self.search_config = SearchConfig(
-            depth=search_depth, width=search_width, endgame_limit=endgame_limit, risk=risk
+            depth=search_depth, width=search_width, endgame_limit=endgame_limit, risk=risk,
+            chance_samples=search_chance_samples, seed=0,
         )
         self.search_depth = int(search_depth)
         self.name = name

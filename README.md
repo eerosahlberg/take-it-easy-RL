@@ -5,12 +5,18 @@ plus a self-play training stack that learns to play it well.
 
 **Current status: working end to end.** The best agent is the **relational graph
 net** `checkpoints/relational_long/best.pt` (`--arch relational`) played with
-**depth-2 width-14 expectimax**: **~154 points/round** (std ~29, p10 ~120), **winning
-70 % of 4-round matches** against the previous best (`quantile_curriculum`, ~144)
-and **90 %** against the baseline (`evolution_v2`, ~131); greedy scores ~85 and
-random ~11. The flat-MLP line plateaued at ~144; everything below is the
-incremental history of how we got here, including the negative results that
-pointed at the relational prior as the fix.
+**depth-2 width-14 expectimax + exact endgame (`--endgame-limit 3`)**: **~155
+points/round** (std ~30, p10 ~126), **winning 70 % of 4-round matches** against the
+previous best (`quantile_curriculum`, ~144) and **90 %** against the baseline
+(`evolution_v2`, ~131); greedy scores ~85 and random ~11. The flat-MLP line
+plateaued at ~144; everything below is the incremental history of how we got here,
+including the negative results that pointed at the relational prior as the fix.
+
+Two things turned out to be **dead ends** (measured, not guessed — see §8): deeper
+search is impractical (~90 s/game at depth-3) and the net is not capacity-limited
+(training loss is flat while play improves), and **risk-adjusting at play time
+*loses* paired matches** — because every player faces the same draws, per-round
+variance largely cancels and only the *mean* decides the match.
 
 ```
 pip install -e ".[train,dev]"
@@ -28,9 +34,9 @@ python -m takeiteasy train --iterations 30 --games 6000 --lr 5e-4 --arch relatio
 
 # 3. measure and play
 python -m takeiteasy match --checkpoint checkpoints/relational_long/best.pt \
-    --search-depth 2 --search-width 14 --rounds 4
+    --search-depth 2 --search-width 14 --endgame-limit 3 --rounds 4
 python -m takeiteasy bench --checkpoint checkpoints/relational_long/best.pt \
-    --search-depth 2 --search-width 14
+    --search-depth 2 --search-width 14 --endgame-limit 3
 python -m takeiteasy play  --hints              # play yourself
 pytest                                          # full suite
 ```
@@ -412,10 +418,14 @@ on a shared set (80 fresh rounds, seed 2024):
 | `evolution_v2` (baseline)          | 131.6 | 25.6 | 91 | — |
 | **`relational_long`, width-14**    | **153.8** | 29.4 | **120** | **70 %** (90 % vs baseline) |
 
-Caveats: still higher variance (std ~29, under-smooth) — a target for
-weight-averaging or more rounds — the wide search is slow (~5–8 s/game
-single-threaded), and `risk` has not helped yet (its quantiles are noisy). But the
-relational prior is now the clear best, and it *wants* width where the MLP did not.
+Caveats: still higher variance (std ~29) and the wide search is slow (~5–8 s/game
+single-threaded). What does **not** help, now measured: play-time `risk` (its
+lower-tail tightening is *exactly* offset by a lower mean, so it loses paired
+matches — see §7), deeper search (depth-3 ~90 s/game for no gain), and more
+capacity (training loss is flat). One free win remains: the **exact endgame**
+(`--endgame-limit 3`) adds **+1 pt** and lifts p10 120 → 126 at no measurable
+slowdown. The relational prior is still the clear best, and it *wants* width where
+the MLP did not.
 
 ### Quantile calibration (and why refitting the value head *hurts*)
 
@@ -527,7 +537,10 @@ Measured effect on 1000 fresh rounds: `--endgame-limit 2` gives **+1.3 pts**
 The endgame is where the value head's error concentrates (~11 pts of bias, 17 pts
 RMSE at ≤3 empties, 33% of decisions sub-optimal), so exact tail play is a cheap,
 provable improvement — superseded for _strength_ by depth-2 search, but useful
-when a guaranteed-optimal finish is wanted.
+when a guaranteed-optimal finish is wanted. On the relational champion the search
+already covers most of the gap, so the residual gain is small but still free:
+`--endgame-limit 3` at depth-2 width-14 gives **+1 pt** (154.1→155.0) and p10
+120 → 126, and it saturates there (limit 4 is a tie, limit 6 is ~5× slower).
 
 ## 5. Saving and loading weights
 
@@ -594,13 +607,23 @@ Coverage that matters most:
 
 - **No proven optimum.** A full-game exact solve is intractable; the _offline_
   clairvoyant optimum (perfect foresight of each 19-tile set) averages **250**
-  (min 235, max 273). The current lower bound is the relational champion's **~154**
-  at depth-2 width-14.
+  (min 235, max 273). The current lower bound is the relational champion's **~155**
+  at depth-2 width-14 + exact endgame.
 - **The value head is a comparator, not a calibrated predictor** (see "Quantile
   calibration"). Refitting it to predict outcomes accurately — or bootstrapping it
   to a net-leaved search (RMSE 7.25 → 5.81 but play 127.5 → **122.1**) — *lowers*
   strength. Gains come from the training objective and the search, not from
   fitting the head harder.
+- **The search, not the net, is near-saturated.** Depth-2 width-14 beats one-ply by
+  ~30 pts; width stops helping past 14 (w18/w22 are ties) and depth-3 costs ~90
+  s/game for no measurable gain. The backbone is **not** capacity-limited: training
+  value/policy loss is flat (~0.025 / ~1.2) across 30 iterations while play keeps
+  rising, so extra parameters would just fit the same data (see §8).
+- **Consistency does not win paired matches.** Because every player faces the
+  *same* draw stream, per-round variance largely cancels in the paired difference
+  and the **mean decides**; risk-adjusting at play time tightens the tail (std
+  31 → 23, p10 120 → 128) but the head-to-head margin is *exactly* its mean deficit
+  (−1.7/round → −6.9/match, 30 % win). Only raising the *mean* helps.
 - **Standard rules only.** Adjacency placement, sun/moon variants, Sunray
   scoring and the Daffodil/Nexus boards are not implemented.
 - **CPU only, single-agent.** Training and play are single-process; the game has
@@ -609,28 +632,31 @@ Coverage that matters most:
 
 ## 8. Next steps, in priority order
 
-> The MLP line is **saturated** (width-6 only, prior unfixable by imitation) and
-> has been **superseded by the relational prior + width-14 search** (~154). The
-> relational net now leads, so its remaining weaknesses are the levers.
+> The relational prior + depth-2 width-14 + exact endgame is the champion (~155),
+> and it now beats the old MLP champion ~70 % of matches. The cheap knobs are
+> **exhausted** — the next real gains need one of the levers below. Explicitly
+> ruled out this round: deeper search (impractical), more capacity (loss is flat),
+> and play-time risk (loses paired matches).
 
-1. **Settle the relational net's variance.** It is under-smooth (std ~29 vs the
-   MLP's ~24). Try more message-passing rounds, EMA / weight averaging, a longer
-   schedule, or dropout; a smoother prior should both raise the mean and lower the
-   tail.
-2. **Make `risk` pay off on it.** The quantiles are noisy before convergence, so
-   the risk knob currently hurts. Tail-weighted quantile levels
-   (`0.05, 0.15, 0.3, 0.5, 0.7`) and/or training longer should make the lower-tail
-   signal usable — the natural route to better *consistency* on top of the mean.
-3. **Match-aware self-play / selection.** Choose checkpoints and the play-time
-   width by **match win-rate** (`eval/match.py`) rather than one-ply mean, and use
-   `scripts/bench_width.py` to keep the width curve honest as the net improves.
-4. **Push the architecture further.** A little more capacity, attention instead of
-   fixed mean-aggregation (learn *which* lines matter), or cell/line edge features
-   — the graph is clearly the right prior, so it is worth richer message functions.
-5. **Harden the evidence.** A multi-seed regression over a checkpoint league
+1. **Make the search cheap enough that depth can pay — or accept it can't.** Depth-3
+   currently costs ~90 s/game, dominated by the exact **root** chance over the whole
+   bag plus Python-side tree assembly. Sampling the root like the interior nodes and
+   vectorising the node build would cut this ~5–10×; only then is "does depth-3 beat
+   depth-2?" a cheap question. If it stays slow, depth is a closed avenue and the
+   remaining headroom is in the prior/value.
+2. **Match-aware selection, as the tuning signal.** We added `eval/match.py` but
+   still pick widths/checkpoints by one-ply mean. Selecting by **paired match
+   win-rate** is the objective and is free to adopt (the width and endgame choices
+   above were validated this way).
+3. **Richer message passing (architecture).** The graph is clearly the right prior
+   and only ~21 k params; **attention** over lines (learn *which* lines matter)
+   instead of fixed mean-aggregation, or cell/line edge features, is the untested
+   architectural lever — worth a from-scratch run now that capacity-vs-objective is
+   disentangled.
+4. **Harden the evidence.** A multi-seed regression over a checkpoint league
    (greedy / `evolution_v2` / MLP champion / relational) so wins are measured
-   across opponents, not one seed.
-6. **Variants** — adjacency and Sunray scoring would make the game interactive
+   across seeds and opponents, not one seed.
+5. **Variants** — adjacency and Sunray scoring would make the game interactive
    and are the natural extension (`tiles.SUN_MOON` is intentionally left unset
    rather than guessed).
 
