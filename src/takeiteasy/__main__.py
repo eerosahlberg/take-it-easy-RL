@@ -7,7 +7,15 @@ from __future__ import annotations
 
 import sys
 
-from .cli import bench_main, evolve_main, league_main, match_main, play_main, train_main
+from .cli import (
+    bench_main,
+    evolve_main,
+    league_main,
+    match_main,
+    play_main,
+    train_main,
+    visualize_main,
+)
 
 COMMANDS = {
     "play": play_main,
@@ -16,6 +24,7 @@ COMMANDS = {
     "evolve": evolve_main,
     "league": league_main,
     "match": match_main,
+    "visualize": visualize_main,
 }
 
 

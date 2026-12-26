@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Take It Easy — agent performance</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+         margin: 0; padding: 24px; background: #0f1117; color: #e6e6e6; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; color: #9fb4d0; }
+  .sub { color: #8892a6; font-size: 13px; margin-bottom: 16px; }
+  .card { background: #171a23; border: 1px solid #262b38; border-radius: 10px;
+          padding: 8px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .plot { width: 100%; height: 420px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid #262b38; padding: 6px 10px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: #9fb4d0; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>Take It Easy — agent performance</h1>
+  <div class="sub">1 agents · 4-round matches · seed 2004 · 10 rounds each</div>
+
+  <h2>Summary</h2>
+  <div class="card"><table id="summary"></table></div>
+
+  <div class="grid">
+    <div class="card"><div id="dist" class="plot"></div></div>
+    <div class="card"><div id="cdf" class="plot"></div></div>
+    <div class="card"><div id="box" class="plot"></div></div>
+    <div class="card"><div id="match" class="plot"></div></div>
+  </div>
+
+  <h2>Head-to-head</h2>
+  <div class="card"><div id="heat" class="plot" style="height:220px"></div></div>
+
+  <h2>Training progress</h2>
+  <div class="grid">
+    <div class="card"><div id="curve" class="plot"></div></div>
+    <div class="card"><div id="loss" class="plot"></div></div>
+  </div>
+
+<script>
+const DATA = {"rounds": 4, "seed": 2004, "names": ["relational_long"], "colors": {"relational_long": "#1f77b4"}, "scores": {"relational_long": [144.0, 138.0, 167.0, 149.0, 139.0, 149.0, 116.0, 121.0, 150.0, 161.0]}, "matches": {"relational_long": [598.0, 525.0]}, "stats": [{"name": "relational_long", "mean": 143.4, "std": 15.081114017207085, "p10": 120.5, "median": 146.5, "p90": 161.6, "max": 167.0, "min": 116.0, "ci_lo": 133.54700550875805, "ci_hi": 153.25299449124196, "n": 10, "games_per_min": 4.281255918275475, "match_mean": 561.5, "match_std": 36.5, "match_worst": 525.0}], "history": {"relational_long": [{"iteration": 1, "games": 6000, "selfplay_games_per_min": 5134.104390186378, "selfplay_seconds": 70.11933779299943, "train_seconds": 104.05005045899816, "eval_seconds": 2.7245627920019615, "loss_total": 1.1860952663421631, "loss_policy": 1.1601945951581, "loss_value": 0.025900669437833132, "eval_mean": 111.73046875, "eval_std": 31.68123719814732, "eval_p10": 69.0, "eval_p90": 151.0, "eval_max": 212.0, "improved": true, "elapsed": 176.90313376099948}, {"iteration": 2, "games": 6000, "selfplay_games_per_min": 4683.988370372283, "selfplay_seconds": 76.85757767399991, "train_seconds": 110.31089587699898, "eval_seconds": 3.621783321003022, "loss_total": 1.1885891896486283, "loss_policy": 1.1627784106135368, "loss_value": 0.02581078017130494, "eval_mean": 110.923828125, "eval_std": 31.606962163745806, "eval_p10": 73.0, "eval_p90": 152.0, "eval_max": 208.0, "improved": false, "elapsed": 367.695133514997}, {"iteration": 3, "games": 6000, "selfplay_games_per_min": 4068.4690910572954, "selfplay_seconds": 88.48537175599995, "train_seconds": 108.35662460500316, "eval_seconds": 2.0732886219993816, "loss_total": 1.191915377676487, "loss_policy": 1.1659216359257698, "loss_value": 0.025993740623816847, "eval_mean": 114.3125, "eval_std": 30.92272374403652, "eval_p10": 73.1, "eval_p90": 152.0, "eval_max": 208.0, "improved": true, "elapsed": 566.6487113689982}, {"iteration": 4, "games": 6000, "selfplay_games_per_min": 6232.308858144058, "selfplay_seconds": 57.76350437600195, "train_seconds": 86.31724408099763, "eval_seconds": 2.132218244998512, "loss_total": 1.1901068252325058, "loss_policy": 1.1649296328425407, "loss_value": 0.02517719188705087, "eval_mean": 115.6171875, "eval_std": 31.06051832052781, "eval_p10": 75.1, "eval_p90": 156.80000000000007, "eval_max": 208.0, "improved": true, "elapsed": 712.8775952010001}, {"iteration": 5, "games": 6000, "selfplay_games_per_min": 5865.208243622422, "selfplay_seconds": 61.3788948399997, "train_seconds": 102.85154860599869, "eval_seconds": 2.935362199001247, "loss_total": 1.1819567224383354, "loss_policy": 1.1556840255856513, "loss_value": 0.026272697411477565, "eval_mean": 113.87890625, "eval_std": 30.988798763484056, "eval_p10": 72.1, "eval_p90": 152.0, "eval_max": 208.0, "improved": false, "elapsed": 880.0458204729985}, {"iteration": 6, "games": 6000, "selfplay_games_per_min": 4655.376808553244, "selfplay_seconds": 77.32993800600161, "train_seconds": 86.56584889299847, "eval_seconds": 2.072526836000179, "loss_total": 1.1874815875291824, "loss_policy": 1.1618990039825439, "loss_value": 0.02558258523698896, "eval_mean": 115.96875, "eval_std": 30.615926589562825, "eval_p10": 73.1, "eval_p90": 155.0, "eval_max": 208.0, "improved": true, "elapsed": 1046.0536142889978}, {"iteration": 7, "games": 6000, "selfplay_games_per_min": 6128.536856211983, "selfplay_seconds": 58.74159011299707, "train_seconds": 89.64925801999925, "eval_seconds": 2.421989194001071, "loss_total": 1.1800727474689483, "loss_policy": 1.1543723544478417, "loss_value": 0.025700395382009446, "eval_mean": 118.033203125, "eval_std": 29.856572361500078, "eval_p10": 80.0, "eval_p90": 158.0, "eval_max": 208.0, "improved": true, "elapsed": 1196.8801529310003}, {"iteration": 8, "games": 6000, "selfplay_games_per_min": 6313.4184106966, "selfplay_seconds": 57.02140687999781, "train_seconds": 86.49583838399849, "eval_seconds": 2.2984490759990877, "loss_total": 1.1884218865633012, "loss_policy": 1.162607223391533, "loss_value": 0.025814664359204473, "eval_mean": 117.810546875, "eval_std": 29.52477187699217, "eval_p10": 82.0, "eval_p90": 154.90000000000003, "eval_max": 210.0, "improved": false, "elapsed": 1342.699110458998}, {"iteration": 9, "games": 6000, "selfplay_games_per_min": 5992.083794084047, "selfplay_seconds": 60.079266641001595, "train_seconds": 87.14771850000034, "eval_seconds": 2.1765903429986793, "loss_total": 1.167545990049839, "loss_policy": 1.1424744966626168, "loss_value": 0.025071494560688735, "eval_mean": 118.048828125, "eval_std": 31.51611006991835, "eval_p10": 78.0, "eval_p90": 159.0, "eval_max": 220.0, "improved": true, "elapsed": 1492.1323348529986}, {"iteration": 10, "games": 6000, "selfplay_games_per_min": 6058.601426163034, "selfplay_seconds": 59.419653922999714, "train_seconds": 87.07233401899794, "eval_seconds": 1.9876056790017174, "loss_total": 1.1857460418343544, "loss_policy": 1.1606932014226914, "loss_value": 0.025052843331359327, "eval_mean": 118.69921875, "eval_std": 30.166066397355298, "eval_p10": 80.1, "eval_p90": 155.0, "eval_max": 210.0, "improved": true, "elapsed": 1640.6199469079984}, {"iteration": 11, "games": 6000, "selfplay_games_per_min": 6177.960402189865, "selfplay_seconds": 58.27165869700184, "train_seconds": 89.2204123210031, "eval_seconds": 2.0213255579983525, "loss_total": 1.1956916126608848, "loss_policy": 1.1705744549632073, "loss_value": 0.025117158046923577, "eval_mean": 119.892578125, "eval_std": 31.671195626559026, "eval_p10": 80.1, "eval_p90": 160.0, "eval_max": 220.0, "improved": true, "elapsed": 1790.1419363629975}, {"iteration": 12, "games": 6000, "selfplay_games_per_min": 5866.755577321171, "selfplay_seconds": 61.36270639800205, "train_seconds": 87.07747599799768, "eval_seconds": 2.1139414760000363, "loss_total": 1.1898567152023316, "loss_policy": 1.1646194937825203, "loss_value": 0.025237221703864634, "eval_mean": 120.03515625, "eval_std": 28.629276672456918, "eval_p10": 82.1, "eval_p90": 154.0, "eval_max": 210.0, "improved": true, "elapsed": 1940.7034519989975}, {"iteration": 13, "games": 6000, "selfplay_games_per_min": 6231.612874849061, "selfplay_seconds": 57.769955744999606, "train_seconds": 87.93365931399967, "eval_seconds": 2.063845378001133, "loss_total": 1.18726995408535, "loss_policy": 1.1620216056704522, "loss_value": 0.02524834805633873, "eval_mean": 119.9375, "eval_std": 29.674536643391754, "eval_p10": 83.0, "eval_p90": 158.0, "eval_max": 220.0, "improved": false, "elapsed": 2088.472596784999}, {"iteration": 14, "games": 6000, "selfplay_games_per_min": 5920.720705751094, "selfplay_seconds": 60.803408553001645, "train_seconds": 87.00201082100102, "eval_seconds": 2.0331984990007186, "loss_total": 1.1890956923365592, "loss_policy": 1.1642232352495194, "loss_value": 0.024872458060272037, "eval_mean": 120.0078125, "eval_std": 29.939782296550582, "eval_p10": 81.0, "eval_p90": 159.0, "eval_max": 208.0, "improved": false, "elapsed": 2238.3136516140003}, {"iteration": 15, "games": 6000, "selfplay_games_per_min": 6202.863698289551, "selfplay_seconds": 58.037709276002715, "train_seconds": 86.79515232799895, "eval_seconds": 2.0838561300006404, "loss_total": 1.1977182698249818, "loss_policy": 1.172371275126934, "loss_value": 0.02534699680749327, "eval_mean": 119.369140625, "eval_std": 30.176862528665477, "eval_p10": 81.0, "eval_p90": 157.90000000000003, "eval_max": 220.0, "improved": false, "elapsed": 2385.2323222550003}, {"iteration": 16, "games": 6000, "selfplay_games_per_min": 5851.369442135868, "selfplay_seconds": 61.52405920700039, "train_seconds": 87.12272807599948, "eval_seconds": 2.1185434439976234, "loss_total": 1.2055424851179124, "loss_policy": 1.1803538456559182, "loss_value": 0.025188640272244812, "eval_mean": 122.9453125, "eval_std": 29.106165743315344, "eval_p10": 86.0, "eval_p90": 160.0, "eval_max": 195.0, "improved": true, "elapsed": 2536.024193150999}, {"iteration": 17, "games": 6000, "selfplay_games_per_min": 6087.515632406433, "selfplay_seconds": 59.137425139997504, "train_seconds": 86.8584135860001, "eval_seconds": 2.121994602999621, "loss_total": 1.204553602039814, "loss_policy": 1.1797036617994308, "loss_value": 0.024849939211271703, "eval_mean": 120.44140625, "eval_std": 30.275113612874534, "eval_p10": 83.1, "eval_p90": 158.90000000000003, "eval_max": 220.0, "improved": false, "elapsed": 2684.144270998}, {"iteration": 18, "games": 6000, "selfplay_games_per_min": 6104.8822153829215, "selfplay_seconds": 58.96919666900067, "train_seconds": 87.16662689199802, "eval_seconds": 1.9992160119982145, "loss_total": 1.2100363352894783, "loss_policy": 1.1849773225188256, "loss_value": 0.025059011266566813, "eval_mean": 118.8828125, "eval_std": 29.112892089928884, "eval_p10": 82.1, "eval_p90": 156.0, "eval_max": 204.0, "improved": false, "elapsed": 2832.281408568997}, {"iteration": 19, "games": 6000, "selfplay_games_per_min": 6218.236539675237, "selfplay_seconds": 57.89422735900007, "train_seconds": 95.81868335599938, "eval_seconds": 2.6158668759999273, "loss_total": 1.216037235558033, "loss_policy": 1.191009296476841, "loss_value": 0.025027941106818618, "eval_mean": 122.9375, "eval_std": 29.957782795126878, "eval_p10": 84.0, "eval_p90": 161.0, "eval_max": 214.0, "improved": false, "elapsed": 2988.612111786999}, {"iteration": 20, "games": 6000, "selfplay_games_per_min": 4790.197350934819, "selfplay_seconds": 75.15347983100219, "train_seconds": 103.64308888099913, "eval_seconds": 2.3619477140018716, "loss_total": 1.2013205358386039, "loss_policy": 1.17601637840271, "loss_value": 0.02530415801797062, "eval_mean": 123.04296875, "eval_std": 30.29029646498237, "eval_p10": 81.2, "eval_p90": 161.0, "eval_max": 210.0, "improved": true, "elapsed": 3169.8086581949974}, {"iteration": 21, "games": 6000, "selfplay_games_per_min": 4440.079777284261, "selfplay_seconds": 81.07962425400183, "train_seconds": 114.97551274099897, "eval_seconds": 2.676578401002189, "loss_total": 1.213479496240616, "loss_policy": 1.1886974677443505, "loss_value": 0.02478202682454139, "eval_mean": 120.861328125, "eval_std": 29.04337927111933, "eval_p10": 83.1, "eval_p90": 157.90000000000003, "eval_max": 207.0, "improved": false, "elapsed": 3368.5424431039974}, {"iteration": 22, "games": 6000, "selfplay_games_per_min": 5376.282377444243, "selfplay_seconds": 66.96076856199943, "train_seconds": 113.98586357900058, "eval_seconds": 2.8576001080000424, "loss_total": 1.2257230466604232, "loss_policy": 1.2009060063958168, "loss_value": 0.024817038821056486, "eval_mean": 122.76171875, "eval_std": 28.91633032640723, "eval_p10": 86.1, "eval_p90": 160.0, "eval_max": 220.0, "improved": false, "elapsed": 3552.3617848350004}, {"iteration": 23, "games": 6000, "selfplay_games_per_min": 4871.246441397273, "selfplay_seconds": 73.90305629799695, "train_seconds": 110.98437772499892, "eval_seconds": 2.3770101010013605, "loss_total": 1.2331089609861374, "loss_policy": 1.208726226389408, "loss_value": 0.024382735849358142, "eval_mean": 126.52734375, "eval_std": 31.2272922868656, "eval_p10": 87.0, "eval_p90": 167.0, "eval_max": 220.0, "improved": true, "elapsed": 3739.6766450879986}, {"iteration": 24, "games": 6000, "selfplay_games_per_min": 4877.728383131531, "selfplay_seconds": 73.80484761000116, "train_seconds": 114.71147965699856, "eval_seconds": 2.6688352079981996, "loss_total": 1.2113393187522887, "loss_policy": 1.185786372423172, "loss_value": 0.025552948676049708, "eval_mean": 125.142578125, "eval_std": 29.811536665413133, "eval_p10": 86.1, "eval_p90": 162.90000000000003, "eval_max": 207.0, "improved": false, "elapsed": 3930.864517998998}, {"iteration": 25, "games": 6000, "selfplay_games_per_min": 5094.529138813081, "selfplay_seconds": 70.66403787099989, "train_seconds": 112.2539669200014, "eval_seconds": 2.8206185110029764, "loss_total": 1.21798426091671, "loss_policy": 1.1923839887976646, "loss_value": 0.025600275471806527, "eval_mean": 128.150390625, "eval_std": 29.799375384140387, "eval_p10": 91.0, "eval_p90": 165.0, "eval_max": 205.0, "improved": true, "elapsed": 4116.6520877779985}, {"iteration": 26, "games": 6000, "selfplay_games_per_min": 4717.008581517694, "selfplay_seconds": 76.31955587500124, "train_seconds": 108.38467160499931, "eval_seconds": 2.362776464997296, "loss_total": 1.2077081459760666, "loss_policy": 1.182320226430893, "loss_value": 0.025387920569628478, "eval_mean": 124.642578125, "eval_std": 29.890084835581707, "eval_p10": 87.0, "eval_p90": 162.0, "eval_max": 223.0, "improved": false, "elapsed": 4303.725879907997}, {"iteration": 27, "games": 6000, "selfplay_games_per_min": 4490.546094395865, "selfplay_seconds": 80.16842326800179, "train_seconds": 106.91428780899878, "eval_seconds": 2.334744560001127, "loss_total": 1.2034379374980926, "loss_policy": 1.1785848423838616, "loss_value": 0.024853094648569822, "eval_mean": 125.654296875, "eval_std": 31.13597354707839, "eval_p10": 86.1, "eval_p90": 166.90000000000003, "eval_max": 224.0, "improved": false, "elapsed": 4493.1464806999975}, {"iteration": 28, "games": 6000, "selfplay_games_per_min": 4614.926711706519, "selfplay_seconds": 78.0077393399988, "train_seconds": 116.12100416900284, "eval_seconds": 2.8342026159989473, "loss_total": 1.227969836294651, "loss_policy": 1.2034281474351882, "loss_value": 0.0245416919561103, "eval_mean": 126.728515625, "eval_std": 31.905232711251784, "eval_p10": 87.0, "eval_p90": 169.90000000000003, "eval_max": 216.0, "improved": false, "elapsed": 4690.112697933}, {"iteration": 29, "games": 6000, "selfplay_games_per_min": 4969.658505932337, "selfplay_seconds": 72.43958504799957, "train_seconds": 118.9921590039994, "eval_seconds": 2.7817902349997894, "loss_total": 1.221369748711586, "loss_policy": 1.1964750549197196, "loss_value": 0.024894695011898876, "eval_mean": 124.443359375, "eval_std": 31.41451562318922, "eval_p10": 86.0, "eval_p90": 167.0, "eval_max": 223.0, "improved": false, "elapsed": 4884.329421430997}, {"iteration": 30, "games": 6000, "selfplay_games_per_min": 5085.726761404997, "selfplay_seconds": 70.786343208998, "train_seconds": 90.2562268469992, "eval_seconds": 2.156962850000127, "loss_total": 1.225574455857277, "loss_policy": 1.2004271697998048, "loss_value": 0.025147286588326098, "eval_mean": 123.255859375, "eval_std": 30.51765249990937, "eval_p10": 84.1, "eval_p90": 162.0, "eval_max": 223.0, "improved": false, "elapsed": 5047.543731743997}]}, "win_matrix": {"names": ["relational_long"], "matrix": [[0.5]]}};
+const LAYOUT = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+  font: { color: '#e6e6e6' }, margin: { t: 40, l: 50, r: 20, b: 45 },
+  legend: { orientation: 'h', y: -0.2 }, xaxis: { gridcolor: '#262b38' },
+  yaxis: { gridcolor: '#262b38' } };
+const CONFIG = { responsive: true, displaylogo: false };
+
+function layout(title) { return Object.assign({}, LAYOUT, { title: { text: title } }); }
+
+function renderSummary() {
+  const rows = DATA.stats;
+  const hasMatch = rows.length && 'match_mean' in rows[0];
+  const cols = [['name','agent'],['mean','mean'],['std','std'],['p10','p10'],
+    ['median','median'],['p90','p90'],['max','max']];
+  if (hasMatch) cols.push(['match_mean','match mean'], ['match_worst','match worst']);
+  let html = '<tr>' + cols.map(c => `<th>${c[1]}</th>`).join('') + '</tr>';
+  for (const r of rows) {
+    html += '<tr>' + cols.map(c => {
+      const v = r[c[0]];
+      const s = (c[0] === 'name') ? v : (Number.isInteger(v) ? v : v.toFixed(1));
+      return `<td>${s}</td>`;
+    }).join('') + '</tr>';
+  }
+  document.getElementById('summary').innerHTML = html;
+}
+
+function renderDist() {
+  const traces = DATA.names.map(name => ({
+    x: DATA.scores[name], type: 'histogram', name, opacity: 0.55,
+    histnorm: 'probability density', marker: { color: DATA.colors[name] },
+  }));
+  Plotly.newPlot('dist', traces, layout('Per-round score distribution'), CONFIG);
+}
+
+function renderCdf() {
+  const traces = DATA.names.map(name => {
+    const s = DATA.scores[name].slice().sort((a,b)=>a-b);
+    const y = s.map((_, i) => (i+1)/s.length);
+    return { x: s, y, mode: 'lines', name, line: { color: DATA.colors[name], width: 3 } };
+  });
+  const l = layout('Score CDF (higher/left is better)');
+  l.xaxis.title = 'points/round'; l.yaxis.title = 'cumulative probability';
+  Plotly.newPlot('cdf', traces, l, CONFIG);
+}
+
+function renderBox() {
+  const traces = DATA.names.map(name => ({
+    y: DATA.scores[name], type: 'box', name, boxmean: true, boxpoints: 'outliers',
+    marker: { color: DATA.colors[name] },
+  }));
+  Plotly.newPlot('box', traces, layout('Spread (box = IQR, dot = round)'), CONFIG);
+}
+
+function renderMatch() {
+  if (!DATA.matches || !Object.keys(DATA.matches).length) {
+    document.getElementById('match').innerHTML =
+      '<div style="padding:40px;color:#8892a6">set rounds &gt; 1 for match view</div>';
+    return;
+  }
+  const traces = DATA.names.map(name => ({
+    x: DATA.matches[name], type: 'histogram', name, opacity: 0.55,
+    histnorm: 'probability density', marker: { color: DATA.colors[name] },
+  }));
+  Plotly.newPlot('match', traces, layout(`Match totals (${DATA.rounds} rounds summed)`), CONFIG);
+}
+
+function renderHeat() {
+  const w = DATA.win_matrix;
+  const trace = { z: w.matrix, x: w.names, y: w.names, type: 'heatmap',
+    colorscale: 'RdYlGn', zmin: 0, zmax: 1,
+    text: w.matrix.map(row => row.map(v => v.toFixed(2))), texttemplate: '%{text}',
+    showscale: true };
+  Plotly.newPlot('heat', [trace], layout('Win rate: row beats column'), CONFIG);
+}
+
+function renderHistory() {
+  const hist = DATA.history;
+  const labels = Object.keys(hist);
+  if (!labels.length) {
+    document.getElementById('curve').innerHTML =
+      '<div style="padding:40px;color:#8892a6">no history.json supplied</div>';
+    document.getElementById('loss').innerHTML = '';
+    return;
+  }
+  const curve = [], loss = [];
+  labels.forEach((label, i) => {
+    const h = hist[label];
+    if (!h.length) return;
+    const color = Object.values(DATA.colors)[i % 10] || '#888';
+    if ('iteration' in h[0]) {
+      const x = h.map(r => r.iteration);
+      curve.push({ x, y: h.map(r => r.eval_mean), mode: 'lines+markers', name: label,
+        line: { color } });
+      curve.push({ x, y: h.map(r => r.eval_p90), mode: 'lines', name: label+' p90',
+        line: { color, dash: 'dot' }, showlegend: false });
+      curve.push({ x, y: h.map(r => r.eval_p10), mode: 'lines', name: label+' p10',
+        line: { color, dash: 'dot' }, fill: 'tonexty', fillcolor: 'rgba(128,128,128,0.12)',
+        showlegend: false });
+      loss.push({ x, y: h.map(r => r.loss_policy), mode: 'lines', name: label+' policy',
+        line: { color } });
+      loss.push({ x, y: h.map(r => r.loss_value), mode: 'lines', name: label+' value',
+        line: { color, dash: 'dash' } });
+    } else if ('generation' in h[0]) {
+      const x = h.map(r => r.generation);
+      curve.push({ x, y: h.map(r => r.best_fitness), mode: 'lines+markers', name: label+' best',
+        line: { color } });
+      curve.push({ x, y: h.map(r => r.mean_fitness), mode: 'lines', name: label+' mean',
+        line: { color, dash: 'dash' } });
+    }
+  });
+  Plotly.newPlot('curve', curve, layout('Score vs training progress'), CONFIG);
+  if (loss.length) Plotly.newPlot('loss', loss, layout('Training loss'), CONFIG);
+}
+
+renderSummary(); renderDist(); renderCdf(); renderBox();
+renderMatch(); renderHeat(); renderHistory();
+</script>
+</body>
+</html>

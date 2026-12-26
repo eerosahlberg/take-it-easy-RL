@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -18,6 +19,7 @@ __all__ = [
     "evolve_main",
     "league_main",
     "match_main",
+    "visualize_main",
     "render_move_options",
 ]
 
@@ -527,4 +529,141 @@ def match_main(argv: list[str] | None = None) -> int:
                 f"margin {h2h['mean_margin']:+6.2f} (p10 {h2h['p10_margin']:+.0f}, "
                 f"worst {h2h['worst_margin']:+.0f})"
             )
+    return 0
+
+
+# --------------------------------------------------------------- visualize
+def visualize_main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Visualise agent performance: score distributions, match totals, "
+        "head-to-head win rates and training curves (static PNG + interactive HTML)"
+    )
+    parser.add_argument("--episodes", type=int, default=200, help="shared rounds per agent")
+    parser.add_argument("--rounds", type=int, default=4, help="rounds summed per match")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--agents",
+        default="random,greedy",
+        help="comma separated builtin agents: random, greedy",
+    )
+    parser.add_argument(
+        "--checkpoints",
+        nargs="*",
+        default=[],
+        help="checkpoint paths to score as separate agents",
+    )
+    parser.add_argument(
+        "--labels",
+        nargs="*",
+        default=None,
+        help="optional display names for --checkpoints (same order)",
+    )
+    parser.add_argument("--search-depth", type=int, default=1)
+    parser.add_argument("--search-width", type=int, default=4)
+    parser.add_argument("--search-chance-samples", type=int, default=0)
+    parser.add_argument("--endgame-limit", type=int, default=0)
+    parser.add_argument("--risk", type=float, default=0.0)
+    parser.add_argument(
+        "--history",
+        nargs="*",
+        default=[],
+        help="trainer history.json files to plot as learning curves",
+    )
+    parser.add_argument("--out", default="viz/performance", help="output path prefix")
+    parser.add_argument(
+        "--format",
+        default="png",
+        help="static report format: png, pdf, svg, ...",
+    )
+    parser.add_argument("--title", default="Take It Easy — agent performance")
+    parser.add_argument("--threads", type=int, default=1, help="torch intra-op threads")
+    parser.add_argument("--no-static", action="store_true", help="skip the matplotlib report")
+    parser.add_argument("--no-html", action="store_true", help="skip the interactive HTML")
+    args = parser.parse_args(argv)
+
+    import torch
+
+    from .baselines import GreedyAgent, RandomAgent
+    from .eval.visualize import (
+        collect_performance,
+        load_history,
+        save_report,
+        summary_rows,
+        write_html,
+    )
+
+    torch.set_num_threads(args.threads)
+
+    agents: dict = {}
+    for name in args.agents.split(","):
+        name = name.strip()
+        if not name:
+            continue
+        if name == "random":
+            agents["random"] = RandomAgent(seed=args.seed)
+        elif name == "greedy":
+            agents["greedy"] = GreedyAgent()
+        else:
+            print(f"unknown agent {name!r}; skipping", file=sys.stderr)
+
+    for index, path in enumerate(args.checkpoints):
+        from .az.agent import NeuralAgent
+
+        label = None
+        if args.labels and index < len(args.labels):
+            label = args.labels[index]
+        else:
+            label = Path(path).parent.name or Path(path).stem
+        if label in agents:
+            label = f"{label}#{index}"
+        try:
+            agents[label] = NeuralAgent.load(
+                path,
+                name=label,
+                risk=args.risk,
+                search_depth=args.search_depth,
+                search_width=args.search_width,
+                search_chance_samples=args.search_chance_samples,
+                endgame_limit=args.endgame_limit,
+            )
+        except FileNotFoundError:
+            print(f"no checkpoint at {path!r}; skipping", file=sys.stderr)
+
+    if not agents:
+        print("no agents to evaluate", file=sys.stderr)
+        return 1
+
+    print(f"evaluating {len(agents)} agents on {args.episodes} shared rounds ...")
+    data = collect_performance(
+        agents, episodes=args.episodes, seed=args.seed, rounds=args.rounds, progress=True
+    )
+
+    print()
+    header = f"| {'agent':<20} | {'mean':>6} | {'std':>5} | {'p10':>4} | {'p90':>4} | {'max':>4} |"
+    print(header)
+    for row in summary_rows(data):
+        print(
+            f"| {row['name']:<20} | {row['mean']:6.1f} | {row['std']:5.1f} | "
+            f"{row['p10']:4.0f} | {row['p90']:4.0f} | {row['max']:4.0f} |"
+        )
+
+    histories: dict[str, list[dict]] = {}
+    for path in args.history:
+        histories[Path(path).parent.name or Path(path).stem] = load_history(path)
+
+    out = Path(args.out)
+    if not args.no_static:
+        written = save_report(
+            data,
+            out.with_suffix("." + args.format),
+            title=args.title,
+            histories=histories or None,
+        )
+        for kind, path in written.items():
+            print(f"wrote {kind}: {path}")
+    if not args.no_html:
+        html_path = write_html(
+            data, out.with_suffix(".html"), title=args.title, histories=histories or None
+        )
+        print(f"wrote html: {html_path}")
     return 0
